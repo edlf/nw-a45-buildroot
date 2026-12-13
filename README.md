@@ -68,6 +68,19 @@ kernel starts. Every USB device state change goes to the kernel log.
 `walkman.adbtimeout=N` in U-Boot's `${bootargs}` restarts through the
 watchdog if no host configured the gadget within N s.
 
+## USB network
+
+The same gadget has a CDC NCM function: the player is 192.168.7.1 and hands
+the host 192.168.7.2 by DHCP (or use the IPv6 link-local address). dropbear
+lets root in without a password, on this link only; rsync is installed.
+
+Known problem: transfers from the host fail as soon as the host sends a
+zero-length packet (after any write that is a multiple of 512 bytes, which
+adb does after every 4096-byte block). Seen through VirtualBox USB
+passthrough, where U-Boot's fastboot does not see them either; not yet
+tested from a native host. Until it is fixed, `adb push` fails at 4 KiB and
+`update.sh` cannot work: reflash ANDSYSIMG with fastboot instead.
+
 ## Development loop
 
 With `walkman_start=fastboot` in U-Boot every restart lands in fastboot, so:

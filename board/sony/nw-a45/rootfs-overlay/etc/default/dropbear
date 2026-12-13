@@ -1,0 +1,1 @@
+DROPBEAR_ARGS="-B"	# root has no password yet: allow it, USB link only
