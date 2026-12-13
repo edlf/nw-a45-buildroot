@@ -38,3 +38,6 @@ usr/bin/wvgain
 usr/bin/wvtag
 usr/bin/wvunpack
 usr/bin/a2dpconf
+usr/lib/libfdk-aac.so*
+usr/lib/libopenaptx.so*
+usr/lib/libldacBT_*

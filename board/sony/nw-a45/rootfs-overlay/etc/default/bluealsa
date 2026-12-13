@@ -1,4 +1,5 @@
 # Options for bluealsa (S41bluealsa). a2dp-source: the player sends audio
-# to Bluetooth headphones and speakers. Add "-p a2dp-sink" to make it a
-# Bluetooth speaker itself (then play with bluealsa-aplay).
-BLUEALSA_ARGS="-p a2dp-source --sbc-quality=xq"
+# to Bluetooth headphones and speakers.
+# Codecs: SBC and AAC are on by default; aptX, aptX HD and LDAC have to be
+# asked for.
+BLUEALSA_ARGS="-p a2dp-source -c aptX -c aptX-HD -c LDAC --sbc-quality=xq --ldac-abr"

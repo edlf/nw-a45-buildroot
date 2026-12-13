@@ -298,10 +298,22 @@ AAC decodes to float and is converted for the codec.
 ### Bluetooth audio
 
 `bluez-alsa` (`S41bluealsa`, options in `/etc/default/bluealsa`) turns the
-existing BlueZ into an A2DP source with SBC (XQ quality) and exposes
-connected headphones as the ALSA PCM `bluealsa`. It is lighter than
-PipeWire and works with plain ALSA clients. mpd has a second output,
-`Bluetooth`, disabled at first:
+existing BlueZ into an A2DP source, as plain ALSA PCMs. It is
+lighter than PipeWire and works with plain ALSA clients.
+
+Codecs, to headphones (source): SBC (XQ quality), AAC (fdk-aac), aptX and
+aptX HD (libopenaptx) and LDAC (with adaptive bit rate). Headphones and the player agree on the best codec both have;
+`bluealsa-cli list-pcms` and `bluealsa-cli info PCM` show which one.
+LDAC comes from `package/libldac` in this tree (AOSP's
+`platform/external/libldac`, Apache-2.0): Buildroot has no package for it,
+and `external.mk` turns on LDAC in Buildroot's bluez-alsa when it is
+selected. fdk-aac is under Fraunhofer's own licence, which is not
+GPL-compatible: fine for a build of your own, check it before passing
+images around.
+
+#### Headphones (A2DP source)
+
+mpd has a second output, `Bluetooth`, disabled at first:
 
 ```sh
 bluetoothctl
@@ -312,13 +324,12 @@ bluetoothctl
   trust XX:XX:XX:XX:XX:XX
   connect XX:XX:XX:XX:XX:XX
   quit
-bluealsa-cli list-pcms     # the headphones' A2DP PCM
-aplay -D bluealsa /usr/share/sounds/alsa/Front_Center.wav   # if present
+bluealsa-cli list-pcms     # the headphones' A2DP PCM, with its codec
 mpc enable only Bluetooth  # mpc enable only Headphones to switch back
 ```
 
-AAC and aptX are left out (fdk-aac's licence, patents); set
-`BR2_PACKAGE_FDK_AAC=y` or `BR2_PACKAGE_LIBOPENAPTX=y` to get them.
+Test: music plays in the headphones; `bluealsa-cli info` on the PCM names
+the codec (aptX HD or LDAC headphones should not end up on SBC).
 
 ### Battery and debugging
 
@@ -338,4 +349,5 @@ Debug tools: `htop`, `strace`. BusyBox already has the I2C tools
 - `board/sony/nw-a45/post-image.sh`, `mkbootimg.py`: pack `boot.img`
 - `board/sony/nw-a45/mkrescue.py`, `rescue-exclude.txt`: the rescue
   initramfs for RECOVERY
+- `package/libldac`: Sony's LDAC encoder from AOSP, for bluez-alsa
   (also used by `../build_kernel.sh`)
