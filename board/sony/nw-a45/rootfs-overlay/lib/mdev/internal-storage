@@ -1,0 +1,60 @@
+#!/bin/sh
+# Mount the internal music storage on the eMMC at /media/internal (see
+# /etc/default/storage). Run by S10mdev at boot.
+DIR=/media/internal
+INTERNAL_PART=auto
+INTERNAL_OPTS=noatime
+[ -r /etc/default/storage ] && . /etc/default/storage
+
+log() {
+	logger -t internal-storage "$*"
+	echo "internal storage: $*"
+}
+
+fstype() {
+	blkid "$1" 2>/dev/null | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p'
+}
+
+root=$(sed -n 's/.*root=\([^ ]*\).*/\1/p' /proc/cmdline)
+dev=
+case "$INTERNAL_PART" in
+none) exit 0 ;;
+auto)
+	# The largest FAT partition: CONTENTS
+	best=0
+	for p in /sys/class/block/mmcblk0p*; do
+		d=/dev/${p##*/}
+		[ "$d" = "$root" ] && continue
+		t=$(fstype "$d")
+		case "$t" in
+		vfat|exfat) ;;
+		*) continue ;;
+		esac
+		s=$(cat "$p/size")
+		if [ "$s" -gt "$best" ]; then
+			best=$s
+			dev=$d
+		fi
+	done
+	[ -n "$dev" ] || { log "no FAT partition on the eMMC"; exit 0; }
+	;;
+*) dev=$INTERNAL_PART ;;
+esac
+
+[ "$dev" = "$root" ] && { log "$dev is the root filesystem"; exit 1; }
+grep -q "^$dev " /proc/mounts && exit 0
+t=$(fstype "$dev")
+case "$t" in
+vfat) opts=utf8,flush,$INTERNAL_OPTS ;;	# utf8: the kernel has no NLS_UTF8
+ext2|ext3|ext4) opts=$INTERNAL_OPTS ;;
+exfat) log "$dev is exFAT, which the kernel does not support (EXFAT_FS)"; exit 1 ;;
+*) log "$dev: unknown filesystem '$t'"; exit 1 ;;
+esac
+mkdir -p $DIR
+if mount -t "$t" -o "$opts" "$dev" $DIR; then
+	log "$dev ($t, $(($(cat /sys/class/block/${dev#/dev/}/size) / 2048)) MiB) on $DIR"
+else
+	log "$dev ($t): mount failed"
+	rmdir $DIR 2>/dev/null
+	exit 1
+fi

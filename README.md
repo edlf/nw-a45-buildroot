@@ -194,6 +194,42 @@ and `date` is then right (UTC). `hwclock -r` shows the RTC after it has
 been written back. Time zone: `export TZ=WET0WEST,M3.5.0/1,M10.5.0`
 (POSIX form; there is no zoneinfo database).
 
+### Hotplug and microSD
+
+`/dev` is still devtmpfs, now with BusyBox `mdev` running as a hotplug
+daemon (`S10mdev`, `/etc/mdev.conf`): device permissions, modules for
+devices that appear later, and automounting. Our `S10mdev` does not load
+modules for the devices present at boot, as Buildroot's does: `S11modules`
+keeps doing that, holding the WiFi driver back for `S45wifi`.
+
+`/lib/mdev/automount` mounts a removable filesystem (`mmcblk1p1`, ...; the
+eMMC, `mmcblk0`, is left alone) at `/media/<device>` when it appears,
+unmounts it when it goes, and has mpd rescan. `S10mdev` runs it for cards
+already in at boot. FAT is mounted with `utf8` (the kernel has no
+`NLS_UTF8`); ext4 works too. exFAT does not: the kernel has no
+`EXFAT_FS`, so exFAT cards (most cards over 32 GB) are logged and
+skipped; reformat them FAT32 (`mkfs.vfat -F 32`) or ext4.
+
+The kernel does not drive the microSD slot yet (no MSDC node for it in the
+device tree), so this is untested. Once it does: insert a card,
+`ls /media`, `logread | grep automount`; remove it and the directory goes.
+
+Internal storage: `S10mdev` also runs `/lib/mdev/internal-storage`, which
+mounts the eMMC's music area at `/media/internal`. By default it takes the
+largest FAT partition on `mmcblk0` (the stock CONTENTS partition, which the
+stock firmware exposes over USB); set `INTERNAL_PART=/dev/mmcblk0pNN` in
+`/etc/default/storage` to use another, such as USRDATA (ext4), or `none`.
+Add `ro` to `INTERNAL_OPTS` to keep the stock partition untouched. If
+CONTENTS turns out to be exFAT it is logged and not mounted (no
+`EXFAT_FS` in the kernel). Not tested yet: the partition numbers come from
+the stock MBR/EBR chain and were not checked on the player. Test:
+`blkid; cat /proc/partitions` to see which partition is which,
+`logread | grep internal-storage`, `df -h /media/internal`.
+
+Filesystem tools: `e2fsprogs` (`e2fsck`, `mkfs.ext4`, `tune2fs`) and
+`dosfstools` (`fsck.vfat`, `mkfs.vfat`, `fatlabel`). Don't `e2fsck` the
+mounted root filesystem.
+
 ## Layout
 
 - `configs/sony_nw_a45_defconfig`: the Buildroot configuration
