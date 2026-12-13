@@ -1,5 +1,12 @@
-# Options for bluealsa (S41bluealsa). a2dp-source: the player sends audio
-# to Bluetooth headphones and speakers.
-# Codecs: SBC and AAC are on by default; aptX, aptX HD and LDAC have to be
-# asked for.
-BLUEALSA_ARGS="-p a2dp-source -c aptX -c aptX-HD -c LDAC --sbc-quality=xq --ldac-abr"
+# Options for bluealsa (S41bluealsa).
+#  a2dp-source: the player sends audio to Bluetooth headphones/speakers
+#  a2dp-sink:   the player is a Bluetooth receiver (a phone plays to it);
+#               S42bluealsa-aplay plays what arrives to the headphones
+# Codecs: SBC and AAC are on by default; aptX, aptX HD and LDAC (output
+# only, AOSP has no LDAC decoder) have to be asked for.
+BLUEALSA_ARGS="-p a2dp-source -p a2dp-sink -c aptX -c aptX-HD -c LDAC --sbc-quality=xq --ldac-abr"
+
+# Receiver: play incoming A2DP audio (S42bluealsa-aplay). "no" to turn it
+# off; the codec is exclusive, so it cannot play while mpd does.
+BLUEALSA_APLAY=yes
+BLUEALSA_APLAY_ARGS="--profile-a2dp --single-audio -D plughw:0,0 -M hw:0 --mixer-name=Headphone"

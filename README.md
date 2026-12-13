@@ -298,11 +298,13 @@ AAC decodes to float and is converted for the codec.
 ### Bluetooth audio
 
 `bluez-alsa` (`S41bluealsa`, options in `/etc/default/bluealsa`) turns the
-existing BlueZ into an A2DP source, as plain ALSA PCMs. It is
+existing BlueZ into an A2DP source and sink, as plain ALSA PCMs. It is
 lighter than PipeWire and works with plain ALSA clients.
 
 Codecs, to headphones (source): SBC (XQ quality), AAC (fdk-aac), aptX and
-aptX HD (libopenaptx) and LDAC (with adaptive bit rate). Headphones and the player agree on the best codec both have;
+aptX HD (libopenaptx) and LDAC (with adaptive bit rate). From a phone
+(sink): SBC, AAC, aptX and aptX HD; there is no LDAC decoder in AOSP's
+libldac. Headphones and the player agree on the best codec both have;
 `bluealsa-cli list-pcms` and `bluealsa-cli info PCM` show which one.
 LDAC comes from `package/libldac` in this tree (AOSP's
 `platform/external/libldac`, Apache-2.0): Buildroot has no package for it,
@@ -330,6 +332,35 @@ mpc enable only Bluetooth  # mpc enable only Headphones to switch back
 
 Test: music plays in the headphones; `bluealsa-cli info` on the PCM names
 the codec (aptX HD or LDAC headphones should not end up on SBC).
+
+#### Receiver (A2DP sink)
+
+The player is also a Bluetooth receiver: a phone pairs with it and plays
+to the headphones. `S42bluealsa-aplay` runs `bluealsa-aplay`, which opens
+the codec (`plughw:0,0`) only while a stream plays, with the phone's volume
+on the codec's `Headphone` control. The codec is exclusive: pause mpd
+first (`mpc pause`); while the phone plays, mpd cannot. Turn the receiver
+off with `BLUEALSA_APLAY=no` in `/etc/default/bluealsa`.
+
+Pair a phone once (keep `bluetoothctl` open until it is done, it is the
+pairing agent):
+
+```sh
+bluetoothctl
+  power on
+  agent NoInputNoOutput    # or "agent on" to confirm a PIN
+  default-agent
+  discoverable on
+  pairable on
+  # on the phone: Bluetooth, pair with "walkman"
+  trust YY:YY:YY:YY:YY:YY  # the phone's address, shown when it pairs
+  discoverable off
+  quit
+```
+
+After that the phone connects by itself. Test: play something on the
+phone; `logread | grep bluealsa-aplay` shows the stream opening, and it
+comes out of the headphones.
 
 ### Battery and debugging
 
