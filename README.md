@@ -80,8 +80,9 @@ adb does after every 4096-byte block). Seen through VirtualBox USB
 passthrough, where U-Boot's fastboot does not see them either; not yet
 tested from a native host. Until it is fixed, `adb push` fails at 4 KiB and
 `update.sh` cannot work: reflash ANDSYSIMG with fastboot instead.
-Small files can go through the shell stream as base64, a command per
-3.5 KB chunk (`adb shell "echo '...' >> /tmp/f.b64"`, then `base64 -d`).
+`board/sony/nw-a45/adbsend.sh LOCAL REMOTE` gets a file across anyway:
+base64 through the shell stream, a command per 3.5 KB chunk (about 1 s per
+100 KB), installed atomically and checked by md5.
 
 ## Bluetooth
 
@@ -106,6 +107,11 @@ next to `br2-walkman`; set `WALKMAN_STOCK_SYSTEM` to point elsewhere.
 `wpa_supplicant` on `wlan0` and `udhcpc`. Add a network with `wpa_cli`
 (see `/etc/wpa_supplicant.conf`); `iw dev wlan0 scan` lists networks.
 With no WiFi NVRAM the driver picks a new 00:08:22 MAC on every power-on.
+
+WPA3-Personal works: the driver hands SAE to `wpa_supplicant` (cfg80211
+external authentication) and protects management frames (802.11w). For an
+SAE network set `key_mgmt=SAE` (or `SAE WPA-PSK` for a mixed network) and
+`ieee80211w=2` (`1` for mixed) in its block.
 
 ## Development loop
 
