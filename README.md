@@ -258,8 +258,8 @@ CONTENTS is exFAT (`logread | grep internal-storage`), then
 under `/media`: `/media/music` on the root filesystem, the internal
 storage at `/media/internal` and every mounted card. Decoders: FLAC, MP3
 (mpg123), Ogg Vorbis, Opus, WavPack, DSD (DSF/DFF), and through a trimmed
-FFmpeg (decoders and demuxers only)
-AAC/ALAC in M4A, APE, WMA, WAV and AIFF. Output is ALSA `hw:0,0` straight
+FFmpeg (decoders and demuxers only): AAC (`.m4a`, `.mp4`, `.m4b`, raw ADTS
+`.aac`), ALAC (`.m4a`), APE, WMA, WAV and AIFF. Output is ALSA `hw:0,0` straight
 to the codec, so files the codec takes play bit-perfect; mpd converts the
 rest (soxr resampler). The volume is the codec's own control
 (`Headphone`, 0-120).
@@ -275,6 +275,23 @@ control it (`mpc -h IP`, ncmpcpp, an Android/iOS MPD app). Test: the above
 plays through the headphones, and `logread | grep mpd` shows no errors.
 The database lives in `/var/lib/mpd`; after copying files run
 `mpc update` (inotify catches most changes by itself).
+
+AAC and ALAC test: copy an iTunes-style `.m4a` of each (on a Linux host,
+`gst-launch-1.0 audiotestsrc num-buffers=130 ! audio/x-raw,format=S16LE,rate=44100,channels=2 ! avenc_alac ! mp4mux ! filesink location=alac.m4a`
+makes a 3 s ALAC one; `voaacenc ! aacparse` in place of `avenc_alac`, after
+an `audioconvert`, makes AAC), then:
+
+```sh
+mpc update --wait
+mpc listall | grep m4a
+mpc clear; mpc add music/alac.m4a; mpc play; mpc status
+mpc -f '%file%' current; logread | grep -i mpd
+```
+
+`mpc status` shows the elapsed time moving; `mpc -f '%file%' current` and
+the status line confirm the file, and `logread` shows no "Failed to
+decode" lines. An ALAC file plays at its own format (e.g. 44.1 kHz 16-bit),
+AAC decodes to float and is converted for the codec.
 
 ### Bluetooth audio
 
