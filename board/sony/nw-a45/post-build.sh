@@ -5,6 +5,9 @@
 # ANDSYSIMG dump (ext4); default: 18_ANDSYSIMG.img next to br2-walkman.
 set -e
 TARGET_DIR=$1
+
+# For S05clock: a lower bound for the time while the RTC is unusable
+date +%s > "$TARGET_DIR/etc/build-time"
 BOARD_DIR=$(cd "$(dirname "$0")" && pwd)
 IMG=${WALKMAN_STOCK_SYSTEM:-$BOARD_DIR/../../../../18_ANDSYSIMG.img}
 FW="ROMv2_lm_patch_1_0_hdr.bin ROMv2_lm_patch_1_1_hdr.bin WIFI_RAM_CODE_8590 WMT_SOC.cfg"

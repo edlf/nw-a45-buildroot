@@ -1,0 +1,4 @@
+# Options for bluealsa (S41bluealsa). a2dp-source: the player sends audio
+# to Bluetooth headphones and speakers. Add "-p a2dp-sink" to make it a
+# Bluetooth speaker itself (then play with bluealsa-aplay).
+BLUEALSA_ARGS="-p a2dp-source --sbc-quality=xq"

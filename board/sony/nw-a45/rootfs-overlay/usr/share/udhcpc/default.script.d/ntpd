@@ -1,0 +1,18 @@
+#!/bin/sh
+# udhcpc hook: once there is an address, set the clock by NTP (BusyBox
+# ntpd, which keeps it set). The RTC holds a garbage date, so this is the
+# only good time source; ntpd steps the clock on its first answer.
+NTP_SERVERS="pool.ntp.org"
+[ -r /etc/default/ntpd ] && . /etc/default/ntpd
+
+case "$1" in
+bound|renew)
+	pidof ntpd >/dev/null && exit 0
+	args=
+	for s in $ntpsrv $NTP_SERVERS; do
+		args="$args -p $s"
+	done
+	ntpd $args -S /usr/libexec/ntpd-event
+	;;
+esac
+exit 0

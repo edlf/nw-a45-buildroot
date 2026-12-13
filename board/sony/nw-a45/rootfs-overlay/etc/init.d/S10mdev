@@ -1,0 +1,40 @@
+#!/bin/sh
+# Hotplug with BusyBox mdev (daemon mode, kernel netlink events): device
+# permissions from /etc/mdev.conf, modules for devices that appear later,
+# and microSD automounting (/lib/mdev/automount).
+#
+# Unlike Buildroot's own S10mdev this does not load modules for the
+# devices present at boot: S11modules does that, and holds the WiFi driver
+# back for S45wifi. It only replays the block devices already there, so a
+# card inserted before boot is mounted too, and mounts the internal music
+# storage on the eMMC (/etc/default/storage).
+DAEMON=mdev
+PIDFILE=/var/run/$DAEMON.pid
+
+start() {
+	printf "Starting %s: " "$DAEMON"
+	start-stop-daemon -S -b -m -p $PIDFILE -x /sbin/mdev -- -df
+	status=$?
+	for d in /sys/class/block/*; do
+		[ -e "$d/dev" ] || continue
+		ACTION=add MDEV=${d##*/} DEVPATH=${d#/sys} SUBSYSTEM=block \
+			/lib/mdev/automount
+	done
+	[ $status -eq 0 ] && echo "OK" || echo "FAIL"
+	/lib/mdev/internal-storage
+	return $status
+}
+
+stop() {
+	printf "Stopping %s: " "$DAEMON"
+	start-stop-daemon -K -q -p $PIDFILE
+	status=$?
+	[ $status -eq 0 ] && echo "OK" || echo "FAIL"
+	return $status
+}
+
+case "$1" in
+start|stop) "$1" ;;
+restart) stop; start ;;
+*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac

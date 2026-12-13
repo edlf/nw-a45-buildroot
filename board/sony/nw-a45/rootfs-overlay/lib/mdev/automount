@@ -1,0 +1,48 @@
+#!/bin/sh
+# mdev helper: mount a removable filesystem (microSD) at /media/$MDEV when
+# it appears, unmount it when it goes, and tell mpd to rescan. Run by mdev
+# (/etc/mdev.conf) with ACTION and MDEV set; S10mdev replays it at boot.
+DEV=/dev/$MDEV
+DIR=/media/$MDEV
+
+log() {
+	logger -t automount "$*"
+}
+
+case "$MDEV" in
+mmcblk0*|"") exit 0 ;;		# the eMMC: system partitions
+esac
+
+case "$ACTION" in
+add|"")
+	grep -q "^$DEV " /proc/mounts && exit 0
+	# A whole disk with a partition table has no filesystem TYPE: skip
+	# it, its partitions come as their own events.
+	TYPE=$(blkid "$DEV" 2>/dev/null | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
+	case "$TYPE" in
+	"") exit 0 ;;
+	vfat) OPTS=utf8,noatime,flush ;;
+	exfat) OPTS=iocharset=utf8,noatime ;;
+	ext2|ext3|ext4) OPTS=noatime ;;
+	*)
+		log "$DEV: $TYPE not supported by the kernel, not mounted"
+		exit 0 ;;
+	esac
+	mkdir -p "$DIR"
+	if mount -t "$TYPE" -o "$OPTS" "$DEV" "$DIR"; then
+		log "$DEV ($TYPE) mounted on $DIR"
+		(mpc -q update >/dev/null 2>&1 &)
+	else
+		log "$DEV ($TYPE): mount failed"
+		rmdir "$DIR" 2>/dev/null
+	fi
+	;;
+remove)
+	if grep -q " $DIR " /proc/mounts; then
+		umount -l "$DIR" && log "$DIR unmounted"
+		(mpc -q update >/dev/null 2>&1 &)
+	fi
+	rmdir "$DIR" 2>/dev/null
+	;;
+esac
+exit 0

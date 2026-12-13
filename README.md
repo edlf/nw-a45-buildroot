@@ -27,18 +27,33 @@ make -C build/buildroot linux-rebuild all
 After a change to `walkman_defconfig`, `linux-rebuild` keeps the old
 kernel `.config`; use `linux-reconfigure all` instead.
 
+`board/sony/nw-a45/linux.fragment` is merged on top of `walkman_defconfig`
+(`BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES`): options the userspace needs,
+kept out of the kernel tree, today exFAT (`EXFAT_FS=y`, built in) and
+`NLS_UTF8=y`. A change to it is a kernel config change too, so the first
+build after it (also the first build in an output directory configured
+before it existed, such as `build/buildroot`) needs
+`make -C build/buildroot linux-reconfigure all`. The kernel has no symbol
+versions (`MODVERSIONS` off), so after that the kernel and the modules
+under `/lib/modules` have to be replaced together: reflash ANDSYSIMG with
+the new `rootfs.ext2` (or send the modules over, see Development loop)
+along with BOOTIMG, never `boot-emmc.img` alone.
+
 ## Boot
 
 The build makes two boot images:
 
 - `boot-emmc.img`: the kernel alone, for BOOTIMG. Its command line mounts
   `rootfs.ext2` (ext4, 800 MiB) from ANDSYSIMG, `mmcblk0p19`, read-write.
-- `boot.img`: the kernel with the whole system as an initramfs, for
-  RECOVERY. It does not touch the eMMC, so it still boots if the system
-  partition is broken.
-  It must fit RECOVERY's 16 MiB, so the initramfs is xz-compressed
-  (about 14 MiB in all); past the limit the build warns and leaves it
-  out.
+- `boot.img`: the kernel with a rescue system as an initramfs, for
+  RECOVERY. It does not touch the eMMC's system partition, so it still
+  boots if that is broken. It must fit RECOVERY's 16 MiB, so the
+  initramfs is the root filesystem without the music player and
+  debugging extras (`mkrescue.py` drops the paths in
+  `rescue-exclude.txt`), xz-compressed (`rootfs-rescue.cpio.xz`, about
+  14 MiB in all with the kernel); past the limit the build warns and
+  leaves it out. A package added to the defconfig goes into the rescue
+  system too unless it is listed there.
 
 ```sh
 cd build/buildroot/images
@@ -169,10 +184,156 @@ from your stock firmware and install it on the player as
 `/lib/firmware/sony/cxd3778gf-hp-vol.bin` (121 rows of 13 bytes). Without
 it the codec probes but stays muted.
 
+## Music player userspace
+
+What the root filesystem adds on top of the drivers, and how to check each
+part on the player (over SSH or `adb shell`). All of it fits easily in the
+800 MiB root filesystem.
+
+### Clock
+
+The MT6323 RTC holds a garbage date (2086) that the kernel copies to the
+system clock. `S05clock` replaces an unbelievable time (before the last
+known one, or after 2080) with the last known time: the modification time
+of `/var/lib/misc/clock`, touched at shutdown and on every NTP sync, or the
+build time (`/etc/build-time`, written by `post-build.sh`). Once WiFi has
+an address, a udhcpc hook (`/usr/share/udhcpc/default.script.d/ntpd`)
+starts BusyBox `ntpd` with the DHCP server's NTP servers and
+`pool.ntp.org` (`/etc/default/ntpd`), which steps the clock and keeps it
+set. The kernel (`RTC_SYSTOHC`) then writes the synced time into the RTC
+every 11 minutes.
+
+Test: `date` right after boot shows a recent date, not 2086;
+`logread | grep ntpd` shows "clock set" a few seconds after WiFi connects,
+and `date` is then right (UTC). `hwclock -r` shows the RTC after it has
+been written back. Time zone: `export TZ=WET0WEST,M3.5.0/1,M10.5.0`
+(POSIX form; there is no zoneinfo database).
+
+### Hotplug and microSD
+
+`/dev` is still devtmpfs, now with BusyBox `mdev` running as a hotplug
+daemon (`S10mdev`, `/etc/mdev.conf`): device permissions, modules for
+devices that appear later, and automounting. Our `S10mdev` does not load
+modules for the devices present at boot, as Buildroot's does: `S11modules`
+keeps doing that, holding the WiFi driver back for `S45wifi`.
+
+`/lib/mdev/automount` mounts a removable filesystem (`mmcblk1p1`, ...; the
+eMMC, `mmcblk0`, is left alone) at `/media/<device>` when it appears,
+unmounts it when it goes, and has mpd rescan. `S10mdev` runs it for cards
+already in at boot. FAT is mounted with `utf8`, exFAT (most cards over
+32 GB; built into the kernel through `linux.fragment`) with
+`iocharset=utf8`; ext4 works too. Anything else is logged and skipped.
+
+The kernel does not drive the microSD slot yet (no MSDC node for it in the
+device tree), so this is untested. Once it does: insert a card,
+`ls /media`, `logread | grep automount`; remove it and the directory goes.
+
+Internal storage: `S10mdev` also runs `/lib/mdev/internal-storage`, which
+mounts the eMMC's music area at `/media/internal`. By default it takes the
+largest FAT or exFAT partition on `mmcblk0` (the stock CONTENTS
+partition, which the stock firmware exposes over USB); set
+`INTERNAL_PART=/dev/mmcblk0pNN` in `/etc/default/storage` to use another,
+such as USRDATA (ext4), or `none`. Add `ro` to `INTERNAL_OPTS` to keep the
+stock partition untouched. Not tested yet: the partition numbers come from
+the stock MBR/EBR chain and were not checked on the player. Test:
+`blkid; cat /proc/partitions` to see which partition is which,
+`logread | grep internal-storage`, `df -h /media/internal`.
+
+Filesystem tools: `e2fsprogs` (`e2fsck`, `mkfs.ext4`, `tune2fs`) and
+`dosfstools` (`fsck.vfat`, `mkfs.vfat`, `fatlabel`), `exfatprogs`
+(`fsck.exfat`, `mkfs.exfat`, `exfatlabel`, `tune.exfat`). Don't `e2fsck`
+the mounted root filesystem.
+
+exFAT test: `grep exfat /proc/filesystems` lists it (built in, no module
+to load). The tools work on a plain file:
+`truncate -s 64M /tmp/x.img && mkfs.exfat -L TEST /tmp/x.img && fsck.exfat /tmp/x.img && blkid /tmp/x.img`
+(`TYPE="exfat"`). Mounting needs a real device (the kernel has no loop
+driver): an exFAT card once the slot works, or the internal storage if
+CONTENTS is exFAT (`logread | grep internal-storage`), then
+`touch /media/internal/café.txt; ls /media/internal; rm /media/internal/café.txt`.
+
+### mpd and mpc
+
+`mpd` (started by `S95mpd`, configured in `/etc/mpd.conf`) plays everything
+under `/media`: `/media/music` on the root filesystem, the internal
+storage at `/media/internal` and every mounted card. Decoders: FLAC, MP3
+(mpg123), Ogg Vorbis, Opus, WavPack, DSD (DSF/DFF), and through a trimmed
+FFmpeg (decoders and demuxers only): AAC (`.m4a`, `.mp4`, `.m4b`, raw ADTS
+`.aac`), ALAC (`.m4a`), APE, WMA, WAV and AIFF. Output is ALSA `hw:0,0` straight
+to the codec, so files the codec takes play bit-perfect; mpd converts the
+rest (soxr resampler). The volume is the codec's own control
+(`Headphone`, 0-120).
+
+```sh
+scp -i KEY *.flac root@IP:/media/music/    # or rsync over USB network
+mpc update; mpc add /; mpc play
+mpc volume 30; mpc status; mpc outputs
+```
+
+mpd also listens on TCP port 6600, so any MPD client on the network can
+control it (`mpc -h IP`, ncmpcpp, an Android/iOS MPD app). Test: the above
+plays through the headphones, and `logread | grep mpd` shows no errors.
+The database lives in `/var/lib/mpd`; after copying files run
+`mpc update` (inotify catches most changes by itself).
+
+AAC and ALAC test: copy an iTunes-style `.m4a` of each (on a Linux host,
+`gst-launch-1.0 audiotestsrc num-buffers=130 ! audio/x-raw,format=S16LE,rate=44100,channels=2 ! avenc_alac ! mp4mux ! filesink location=alac.m4a`
+makes a 3 s ALAC one; `voaacenc ! aacparse` in place of `avenc_alac`, after
+an `audioconvert`, makes AAC), then:
+
+```sh
+mpc update --wait
+mpc listall | grep m4a
+mpc clear; mpc add music/alac.m4a; mpc play; mpc status
+mpc -f '%file%' current; logread | grep -i mpd
+```
+
+`mpc status` shows the elapsed time moving; `mpc -f '%file%' current` and
+the status line confirm the file, and `logread` shows no "Failed to
+decode" lines. An ALAC file plays at its own format (e.g. 44.1 kHz 16-bit),
+AAC decodes to float and is converted for the codec.
+
+### Bluetooth audio
+
+`bluez-alsa` (`S41bluealsa`, options in `/etc/default/bluealsa`) turns the
+existing BlueZ into an A2DP source with SBC (XQ quality) and exposes
+connected headphones as the ALSA PCM `bluealsa`. It is lighter than
+PipeWire and works with plain ALSA clients. mpd has a second output,
+`Bluetooth`, disabled at first:
+
+```sh
+bluetoothctl
+  power on
+  agent on
+  scan on                  # put the headphones in pairing mode
+  pair XX:XX:XX:XX:XX:XX
+  trust XX:XX:XX:XX:XX:XX
+  connect XX:XX:XX:XX:XX:XX
+  quit
+bluealsa-cli list-pcms     # the headphones' A2DP PCM
+aplay -D bluealsa /usr/share/sounds/alsa/Front_Center.wav   # if present
+mpc enable only Bluetooth  # mpc enable only Headphones to switch back
+```
+
+AAC and aptX are left out (fdk-aac's licence, patents); set
+`BR2_PACKAGE_FDK_AAC=y` or `BR2_PACKAGE_LIBOPENAPTX=y` to get them.
+
+### Battery and debugging
+
+`battery` prints every power supply's state from
+`/sys/class/power_supply` (today the BQ24262 charger: online, status,
+charge current), `battery -w` repeats every 5 s.
+
+Debug tools: `htop`, `strace`. BusyBox already has the I2C tools
+(`i2cdetect`, `i2cget`, `i2cset`, `i2cdump`, `i2ctransfer`), `lsof`,
+`top` and `blkid`.
+
 ## Layout
 
 - `configs/sony_nw_a45_defconfig`: the Buildroot configuration
 - `board/sony/nw-a45/local.mk`: builds the kernel from `../linux`
 - `board/sony/nw-a45/post-build.sh`: CONSYS firmware from the stock image
 - `board/sony/nw-a45/post-image.sh`, `mkbootimg.py`: pack `boot.img`
+- `board/sony/nw-a45/mkrescue.py`, `rescue-exclude.txt`: the rescue
+  initramfs for RECOVERY
   (also used by `../build_kernel.sh`)

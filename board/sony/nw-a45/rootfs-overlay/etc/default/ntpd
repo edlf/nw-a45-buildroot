@@ -1,0 +1,3 @@
+# NTP servers for ntpd, started by the udhcpc hook once WiFi has an
+# address. Servers the DHCP server names are used too.
+NTP_SERVERS="pool.ntp.org"

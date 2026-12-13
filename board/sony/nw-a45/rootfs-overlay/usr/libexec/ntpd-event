@@ -1,0 +1,10 @@
+#!/bin/sh
+# Run by ntpd on each event ("step", "stratum", "periodic", "unsync"):
+# remember the time, for S05clock at the next boot.
+case "$1" in
+step|stratum|periodic)
+	mkdir -p /var/lib/misc && touch /var/lib/misc/clock
+	[ "$1" = step ] && logger -t ntpd "clock set: $(date)"
+	;;
+esac
+exit 0

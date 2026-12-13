@@ -1,0 +1,29 @@
+#!/bin/sh
+# bluez-alsa: Bluetooth audio (A2DP) as ALSA PCMs ("bluealsa"), for mpd,
+# aplay and so on. Needs dbus (S30) and bluetoothd (S40).
+DAEMON=bluealsa
+PIDFILE=/var/run/$DAEMON.pid
+BLUEALSA_ARGS="-p a2dp-source"
+[ -r /etc/default/$DAEMON ] && . /etc/default/$DAEMON
+
+case "$1" in
+start)
+	printf "Starting %s: " "$DAEMON"
+	# shellcheck disable=SC2086
+	start-stop-daemon -S -b -m -p $PIDFILE -x /usr/bin/$DAEMON -- \
+		-S $BLUEALSA_ARGS && echo "OK" || echo "FAIL"
+	;;
+stop)
+	printf "Stopping %s: " "$DAEMON"
+	start-stop-daemon -K -q -p $PIDFILE && echo "OK" || echo "FAIL"
+	rm -f $PIDFILE
+	;;
+restart)
+	"$0" stop
+	"$0" start
+	;;
+*)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+	;;
+esac

@@ -1,0 +1,11 @@
+# Internal music storage, mounted at /media/internal by S10mdev
+# (/lib/mdev/internal-storage), where mpd finds it.
+#
+# INTERNAL_PART: "auto" picks the largest FAT or exFAT partition on the
+# eMMC, the stock CONTENTS area (the player's USB storage). To use another
+# one, such as USRDATA (ext4), name its device:
+# INTERNAL_PART=/dev/mmcblk0pNN (list them with: blkid; cat
+# /proc/partitions). "none" mounts nothing.
+INTERNAL_PART=auto
+# Extra mount options; add "ro" to keep the stock partition untouched.
+INTERNAL_OPTS=noatime
