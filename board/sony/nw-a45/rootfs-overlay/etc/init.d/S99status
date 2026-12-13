@@ -1,16 +1,56 @@
 #!/bin/sh
 # Show on the screen (the console is tty0) that userspace came up, with
-# what a first boot needs checking: CPUs, memory, eMMC partitions.
+# what a first boot needs checking: CPUs, memory, eMMC partitions, timer.
+# The same lines go to the kernel log, which a watchdog reset leaves in
+# DRAM. With "walkman.autoreboot" on the kernel command line (U-Boot's
+# ${bootargs}), restart right after, so the log can be read from U-Boot.
+CS=/sys/devices/system/clocksource/clocksource0
+
+uptime_s() {
+	cut -d' ' -f1 /proc/uptime
+}
+
+spin() {
+	i=0
+	while [ $i -lt 100000 ]; do i=$((i + 1)); done
+}
+
+# The same busy loop timed with the arch timer and with the 13 MHz GPT
+# (known good) tells whether the arch timer's rate is right; "sleep 2"
+# timed with the GPT tells whether its events arrive while idle.
+timer_check() {
+	orig=$(cat $CS/current_clocksource)
+	echo "clocksources: $(cat $CS/available_clocksource)"
+	a0=$(uptime_s); spin; a1=$(uptime_s)
+	if echo timer > $CS/current_clocksource 2>/dev/null; then
+		g0=$(uptime_s); spin; g1=$(uptime_s)
+		s0=$(uptime_s); sleep 2; s1=$(uptime_s)
+		echo "$orig" > $CS/current_clocksource
+		echo "spin: $orig $a0..$a1 s, timer $g0..$g1 s"
+		echo "sleep 2 by timer: $s0..$s1 s"
+	else
+		echo "spin: $orig $a0..$a1 s (no GPT clocksource)"
+	fi
+}
+
 case "$1" in
 start)
 	{
-		echo
 		echo "=== Walkman userspace up: $(uname -r) ==="
 		echo "CPUs online: $(cat /sys/devices/system/cpu/online)"
 		grep -E 'MemTotal|MemFree' /proc/meminfo
 		echo "eMMC: $(grep -c 'mmcblk0p' /proc/partitions) partitions"
-		dmesg | grep -iE 'error|fail|warn' | tail -n 8
-		echo "=== uptime $(cut -d' ' -f1 /proc/uptime) s ==="
-	} > /dev/console 2>&1
+		echo "clocksource: $(cat $CS/current_clocksource)"
+		timer_check
+		echo "UDC: $(ls /sys/class/udc 2>/dev/null)"
+		echo "=== uptime $(uptime_s) s ==="
+	} > /tmp/status.txt 2>&1
+	cat /tmp/status.txt > /dev/console
+	sed 's/^/status: /' /tmp/status.txt > /dev/kmsg
+	if grep -q walkman.autoreboot /proc/cmdline; then
+		echo "status: autoreboot" > /dev/kmsg
+		# Straight to the watchdog restart: no sleeps, which need timers
+		echo b > /proc/sysrq-trigger
+	fi
 	;;
 esac

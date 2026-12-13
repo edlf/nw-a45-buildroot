@@ -49,6 +49,30 @@ Without UART:
 
 The kernel also logs to UART0 at 921600 baud.
 
+## adb
+
+`S50adb` sets up a configfs USB gadget with an adb function (FunctionFS) on
+the MUSB port; `adb shell`, `adb push` and so on work about 4 s after the
+kernel starts. Every USB device state change goes to the kernel log.
+`walkman.adbtimeout=N` in U-Boot's `${bootargs}` restarts through the
+watchdog if no host configured the gadget within N s.
+
+## Development loop
+
+With `walkman_start=fastboot` in U-Boot every restart lands in fastboot, so:
+
+```sh
+fastboot flash recovery build/buildroot/images/boot.img
+fastboot oem run:"setenv bootargs walkman.adbtimeout=90; mw.l 0x10007004 0xf008; mw.l 0x10007008 0x1971; mw.l 0x10007000 0x22000011; bootwalkman recovery"
+adb shell
+adb shell 'echo b > /proc/sysrq-trigger'   # back to fastboot
+```
+
+The `mw.l` writes arm the watchdog (about 30 s), which the kernel takes over:
+if it hangs before that, the player restarts into fastboot with its RAM, and
+so the kernel log, intact. `board/sony/nw-a45/dumpmem.py` reads memory over
+fastboot: `__log_buf` from `System.map`, minus 0x40000000, size 0x20000.
+
 ## Layout
 
 - `configs/sony_nw_a45_defconfig`: the Buildroot configuration

@@ -1,0 +1,83 @@
+#!/bin/sh
+# USB gadget with an adb function (FunctionFS) on the MUSB device port.
+# adbd has to open ep0 and write its descriptors before the gadget binds.
+G=/sys/kernel/config/usb_gadget/adb
+FFS=/dev/usb-ffs/adb
+
+serial() {
+	s=$(sed -n 's/.*androidboot.serialno=\([^ ]*\).*/\1/p' /proc/cmdline)
+	echo "${s:-walkman}"
+}
+
+start() {
+	mountpoint -q /sys/kernel/config ||
+		mount -t configfs none /sys/kernel/config || return 1
+	mkdir -p $G/strings/0x409 $G/configs/c.1/strings/0x409 \
+		$G/functions/ffs.adb || return 1
+	echo 0x18d1 > $G/idVendor	# adb's usual IDs, so hosts know it
+	echo 0x4ee7 > $G/idProduct
+	echo 0x0100 > $G/bcdDevice
+	serial > $G/strings/0x409/serialnumber
+	echo "Sony" > $G/strings/0x409/manufacturer
+	echo "Walkman NW-A45 (mainline)" > $G/strings/0x409/product
+	echo "adb" > $G/configs/c.1/strings/0x409/configuration
+	echo 500 > $G/configs/c.1/MaxPower
+	[ -e $G/configs/c.1/ffs.adb ] || ln -s $G/functions/ffs.adb $G/configs/c.1/
+
+	mkdir -p $FFS
+	mountpoint -q $FFS || mount -t functionfs adb $FFS || return 1
+	start-stop-daemon -S -b -q -m -p /var/run/adbd.pid -x /usr/bin/adbd
+
+	# Bind once adbd has set up its endpoints
+	i=0
+	while [ ! -e $FFS/ep1 ] && [ $i -lt 50 ]; do
+		usleep 100000
+		i=$((i + 1))
+	done
+	udc=$(ls /sys/class/udc | head -n 1)
+	if [ -e $FFS/ep1 ] && [ -n "$udc" ]; then
+		echo "$udc" > $G/UDC && echo "adb: gadget bound to $udc"
+	else
+		echo "adb: not bound (ep1: $([ -e $FFS/ep1 ] && echo yes || echo no), udc: ${udc:-none})"
+	fi
+}
+
+# Development safety net: log every USB device state change to the kernel
+# log, and with walkman.adbtimeout=N on the command line restart through
+# the watchdog (RAM, and so the log, kept) if the host has not configured
+# the gadget within N seconds. Timed by /proc/uptime, not sleep.
+watch_udc() {
+	udc=$(ls /sys/class/udc | head -n 1)
+	[ -n "$udc" ] || return
+	limit=$(sed -n 's/.*walkman.adbtimeout=\([0-9]*\).*/\1/p' /proc/cmdline)
+	last=
+	seen=
+	while :; do
+		now=$(cut -d. -f1 /proc/uptime)
+		state=$(cat /sys/class/udc/$udc/state 2>/dev/null)
+		if [ "$state" != "$last" ]; then
+			echo "adb: udc $udc state $state at $now s" > /dev/kmsg
+			last=$state
+		fi
+		[ "$state" = configured ] && seen=1
+		if [ -n "$limit" ] && [ -z "$seen" ] && [ "$now" -ge "$limit" ]; then
+			echo "adb: not configured by $limit s, restarting" > /dev/kmsg
+			echo b > /proc/sysrq-trigger
+		fi
+		usleep 200000
+	done
+}
+
+case "$1" in
+start)
+	printf "Starting adb: "
+	start > /tmp/adb.txt 2>&1
+	cat /tmp/adb.txt
+	sed 's/^/adb: /' /tmp/adb.txt > /dev/kmsg
+	(trap '' HUP; watch_udc) &
+	;;
+stop)
+	echo "" > $G/UDC 2>/dev/null
+	start-stop-daemon -K -q -p /var/run/adbd.pid
+	;;
+esac
