@@ -1,0 +1,43 @@
+# Buildroot for the Sony Walkman NW-A45
+
+Buildroot external tree for the NW-A45 (MediaTek MT8590) running mainline
+Linux. It builds:
+
+- the kernel from the local repo `../linux` (branch `walkman-7.3`), with
+  `walkman_defconfig` and the `mt8590-sony-nw-a45` device tree appended
+- a BusyBox root filesystem as a gzip'd initramfs
+- `images/boot.img`, an Android v0 boot image that U-Boot's `bootwalkman`
+  starts
+
+## Build
+
+From `/home/arsene/walkman`:
+
+```sh
+make -C buildroot BR2_EXTERNAL=$PWD/br2-walkman O=$PWD/build/buildroot sony_nw_a45_defconfig
+make -C build/buildroot
+```
+
+After a kernel change in `../linux` (committed or not):
+
+```sh
+make -C build/buildroot linux-rebuild all
+```
+
+## Boot
+
+Flash to RECOVERY so the stock kernel in BOOTIMG stays untouched:
+
+```sh
+fastboot flash recovery build/buildroot/images/boot.img
+```
+
+Then pick recovery in the U-Boot menu (`bootwalkman recovery`). The console
+is UART0 at 921600 baud; a login prompt (`root`, no password) appears there.
+
+## Layout
+
+- `configs/sony_nw_a45_defconfig`: the Buildroot configuration
+- `board/sony/nw-a45/local.mk`: builds the kernel from `../linux`
+- `board/sony/nw-a45/post-image.sh`, `mkbootimg.py`: pack `boot.img`
+  (also used by `../build_kernel.sh`)
