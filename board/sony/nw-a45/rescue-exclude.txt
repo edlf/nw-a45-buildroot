@@ -42,3 +42,15 @@ etc/init.d/S42bluealsa-aplay
 usr/lib/libfdk-aac.so*
 usr/lib/libopenaptx.so*
 usr/lib/libldacBT_*
+# Sonix Player, its resources and the libraries nothing else uses
+etc/init.d/S90sonix
+usr/bin/sonix_player
+usr/resource/sonix
+usr/resource/sonix/*
+usr/lib/libfreetype.so*
+usr/lib/libopusfile.so*
+usr/lib/libopusurl.so*
+usr/lib/libsndfile.so*
+usr/lib/libspeexdsp.so*
+usr/lib/libsqlite3.so*
+usr/bin/sqlite3
