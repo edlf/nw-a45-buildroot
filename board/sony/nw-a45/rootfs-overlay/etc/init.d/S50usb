@@ -50,10 +50,19 @@ start() {
 	fi
 }
 
-# Development safety net: log every USB device state change to the kernel
-# log, and with walkman.adbtimeout=N on the command line restart through
-# the watchdog (RAM, and so the log, kept) if the host has not configured
-# the gadget within N seconds. Timed by /proc/uptime, not sleep.
+# Keep the gadget bound, and log every USB device state change to the
+# kernel log.
+#
+# When adbd closes its FunctionFS files (it restarts its USB side after a
+# host reset, for one), the kernel unbinds the whole gadget from the UDC and
+# nothing binds it again: USB is dead until reboot, and the host reports a
+# broken device. As Android's init does, bind it again once adbd has set up
+# its endpoints.
+#
+# Development safety net: with walkman.adbtimeout=N on the command line,
+# restart through the watchdog (RAM, and so the log, kept) if the host has
+# not configured the gadget within N seconds. Timed by /proc/uptime, not
+# sleep.
 watch_udc() {
 	udc=$(ls /sys/class/udc | head -n 1)
 	[ -n "$udc" ] || return
@@ -62,6 +71,11 @@ watch_udc() {
 	seen=
 	while :; do
 		now=$(cut -d. -f1 /proc/uptime)
+		if [ -z "$(cat $G/UDC 2>/dev/null)" ] && [ -e $FFS/ep1 ] &&
+		    pidof adbd >/dev/null; then
+			echo "$udc" > $G/UDC 2>/dev/null &&
+				echo "adb: gadget unbound, bound again at $now s" > /dev/kmsg
+		fi
 		state=$(cat /sys/class/udc/$udc/state 2>/dev/null)
 		if [ "$state" != "$last" ]; then
 			echo "adb: udc $udc state $state at $now s" > /dev/kmsg
