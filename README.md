@@ -29,14 +29,25 @@ kernel `.config`; use `linux-reconfigure all` instead.
 
 ## Boot
 
-Flash to RECOVERY so the stock kernel in BOOTIMG stays untouched:
+The build makes two boot images:
+
+- `boot-emmc.img`: the kernel alone, for BOOTIMG. Its command line mounts
+  `rootfs.ext2` (ext4, 800 MiB) from ANDSYSIMG, `mmcblk0p19`, read-write.
+- `boot.img`: the kernel with the whole system as an initramfs, for
+  RECOVERY. It does not touch the eMMC, so it still boots if the system
+  partition is broken.
 
 ```sh
-fastboot flash recovery build/buildroot/images/boot.img
+cd build/buildroot/images
+fastboot flash boot boot-emmc.img
+fastboot flash andsysimg rootfs.ext2     # sent sparse, about 100 s
+fastboot flash recovery boot.img
+fastboot oem run:"bootwalkman bootimg"   # or: bootwalkman recovery
 ```
 
-Then pick recovery in the U-Boot menu, or from the host:
-`fastboot oem run:bootwalkman recovery`.
+The U-Boot menu's "Boot kernel" and "Boot recovery" start the same two.
+Flashing `rootfs.ext2` replaces the whole filesystem, including anything
+changed on the player.
 
 Without UART:
 
@@ -62,10 +73,10 @@ watchdog if no host configured the gadget within N s.
 With `walkman_start=fastboot` in U-Boot every restart lands in fastboot, so:
 
 ```sh
-fastboot flash recovery build/buildroot/images/boot.img
-fastboot oem run:"setenv bootargs walkman.adbtimeout=90; mw.l 0x10007004 0xf008; mw.l 0x10007008 0x1971; mw.l 0x10007000 0x22000011; bootwalkman recovery"
+fastboot flash boot build/buildroot/images/boot-emmc.img
+fastboot oem run:"setenv bootargs walkman.adbtimeout=90; mw.l 0x10007004 0xf008; mw.l 0x10007008 0x1971; mw.l 0x10007000 0x22000011; bootwalkman bootimg"
 adb shell
-adb shell 'echo b > /proc/sysrq-trigger'   # back to fastboot
+adb shell reboot                       # back to fastboot
 ```
 
 The `mw.l` writes arm the watchdog (about 30 s), which the kernel takes over:
