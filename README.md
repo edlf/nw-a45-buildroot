@@ -135,6 +135,12 @@ kernel has no symbol versions, so after a kernel config change old modules
 still load and then misread kernel structures. Send the changed modules
 (and the `modules.*` indexes) with `adbsend.sh`, or reflash ANDSYSIMG.
 
+Over WiFi the player also runs dropbear: root logs in with the key in
+`board/sony/nw-a45/rootfs-overlay/root/.ssh/authorized_keys` (replace it
+with your own). The MAC address, and so the IP, changes on every boot.
+`adb push` still hangs (USB ZLP bug): send files with
+`ssh root@IP 'cat > FILE' < FILE` or `adbsend.sh`.
+
 ## Display
 
 The screen runs on the mainline MediaTek DRM driver (OVL, RDMA, COLOR, BLS,
