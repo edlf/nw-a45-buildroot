@@ -1,0 +1,8 @@
+config BR2_PACKAGE_SONIX_LVGL
+	bool
+	help
+	  The LVGL sources Sonix Player builds itself from, with its own
+	  lv_conf.h. Only unpacked: nothing is installed, the player's
+	  Makefile compiles them into the player (LVGL_DIR).
+
+	  https://lvgl.io

@@ -428,6 +428,69 @@ aplay -D plughw:N,0 some-96k.wav     # other rates; or pick it in the desktop
 On Windows 10/11 and macOS the DAC needs no driver; pick "Walkman NW-A45
 USB DAC" as the output.
 
+## Sonix Player
+
+[Sonix Player](https://github.com/Tartarus6/sonix-player) is the Walkman's
+user interface: an LVGL music player written for the HiBy R3 Pro II and R1,
+adapted to this port. Its source is a separate checkout next to this tree,
+`../sonix-player` (branch `walkman`, from `edlf/sonix-player`'s
+`sonix-minimal`), and `package/sonix-player` builds whatever is there,
+committed or not:
+
+```
+make -C build/buildroot sonix-player-rebuild all
+```
+
+`package/sonix-lvgl` unpacks the LVGL it is compiled with (9.6, a fixed
+commit). The resource tree (fonts, images, languages) comes from the
+checkout's `sonix-packer/assets` (the R1's, also 480x800), with a
+`system-info.json` naming the player "Sony NW-A45": that name selects the
+Walkman entry in the player's model table (`src/system/device/sysinfo.c`),
+which every Walkman-specific branch in the player keys on.
+
+What the package adds to the root filesystem:
+
+- `/usr/bin/sonix_player`, started by `/etc/init.d/S90sonix`, which takes
+  the console off the framebuffer and restarts the player two seconds after
+  it exits (HiBy's launcher reboots instead). Log: `/var/log/sonix.log`.
+  `SONIX_ENABLE=no` in `/etc/default/sonix` keeps the console on screen.
+- `/usr/bin/wifi_on.sh` and `wifi_off.sh`, the player's Wi-Fi switch: the
+  driver and `wpa_supplicant` as `S45wifi` starts them; the player runs
+  `wpa_cli` and DHCP itself. Off leaves the driver loaded.
+- `/etc/asound.conf`: ALSA's `default` (what the player plays to) is
+  `plug` straight onto `hw:0,0`, no dmix, so nothing is resampled that the
+  codec can take as it is.
+- `/usr/data` (and `/data` linking to it), where the player keeps its
+  settings, `device_config.ini`.
+
+What was changed in the player for the Walkman:
+
+- **Storage:** the player never mounts a card itself here (on HiBy it
+  probes `/dev/mmcblk0p1`, which on the Walkman is the eMMC's factory
+  partition). It reads `/media`, where the rootfs mounts the internal
+  storage and every microSD card.
+- **Volume:** the CXD3778GF's one control, "Headphone Playback Volume"
+  (0-120, Sony's table), from the player's 0-100. The HiBy DAC controls
+  (filters, DRE, NOS, DoP, output routes) do not exist on this card; it is
+  treated as a one-socket board like the R1. DSD is played as PCM.
+- **Buttons:** the `keys-playback` and `keys-volume` adc-keys devices and
+  `mtk-pmic-keys` (power).
+- **Backlight:** `/sys/class/backlight/backlight`. **Suspend** to RAM is off
+  (the kernel does not resume the display, radios or USB yet); the screen
+  still blanks.
+- **Bluetooth:** hci0 from the `btmtkstp` module (loaded if it is not, then
+  powered up) in place of HiBy's UART loaders; no rfkill writes. The
+  player starts or reuses `bluetoothd` and `bluealsa` itself.
+- **USB:** the gadget stays `S50usb`'s (adb and the network link). The
+  player's adb switch, card export and USB DAC mode do nothing here.
+- **Build:** the Makefile's MIPS flags are overridable (`TARGET_ARCH_CFLAGS`,
+  empty here); `malloc_trim` is glibc-only; crash reports have ARM
+  registers. `sonix_launch` and `sonix_logo` are MIPS-only and not built.
+
+Not done yet: battery charge limits (HiBy's charger nodes), the status LED,
+the player's firmware update (the Walkman is flashed from a PC), and its
+serial number (there is no efuse node).
+
 ## Layout
 
 - `configs/sony_nw_a45_defconfig`: the Buildroot configuration
