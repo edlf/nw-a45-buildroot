@@ -1,0 +1,229 @@
+#!/bin/sh
+# Switch what the player is on USB. One mode at a time: the MUSB
+# controller has 8 KB of FIFO RAM, too little for every function at once.
+#
+#   usbmode adb   adb + CDC NCM network (192.168.7.1), the boot default
+#   usbmode msc   mass storage: the internal music storage and microSD
+#                 cards, unmounted here first
+#   usbmode dac   USB audio class 2 DAC: the host plays, the player
+#                 sends it to the headphones (mpd stopped meanwhile)
+#   usbmode       print the current mode
+#
+# Each mode is its own configfs gadget; only one is bound to the UDC. The
+# adb gadget is S50usb's: its watch loop binds it again whenever adbd
+# reopens FunctionFS, but only while the mode is adb.
+CFG=/sys/kernel/config/usb_gadget
+STATE=/run/usbmode
+FFS=/dev/usb-ffs/adb
+MSC_RO=0
+MSC_CARDS=yes
+DAC_RATES=44100,48000,88200,96000,176400,192000
+DAC_SSIZE=4
+[ -r /etc/default/usbmode ] && . /etc/default/usbmode
+
+log() {
+	echo "usbmode: $*"
+	echo "usbmode: $*" > /dev/kmsg
+}
+
+udc() {
+	ls /sys/class/udc | head -n 1
+}
+
+serial() {
+	s=$(sed -n 's/.*androidboot.serialno=\([^ ]*\).*/\1/p' /proc/cmdline)
+	echo "${s:-walkman}"
+}
+
+current() {
+	cat $STATE 2>/dev/null || echo adb
+}
+
+unbind() {
+	for g in $CFG/*/; do
+		[ -n "$(cat "$g/UDC" 2>/dev/null)" ] && echo "" > "$g/UDC"
+	done
+}
+
+bind() {
+	u=$(udc)
+	[ -n "$u" ] || { log "no UDC"; return 1; }
+	echo "$u" > $CFG/$1/UDC
+}
+
+# gadget NAME IDVENDOR IDPRODUCT PRODUCT: the device and its one config
+gadget() {
+	G=$CFG/$1
+	mkdir -p $G/strings/0x409 $G/configs/c.1/strings/0x409 || return 1
+	echo "$2" > $G/idVendor
+	echo "$3" > $G/idProduct
+	echo 0x0100 > $G/bcdDevice
+	serial > $G/strings/0x409/serialnumber
+	echo "Sony" > $G/strings/0x409/manufacturer
+	echo "$4" > $G/strings/0x409/product
+	echo "$1" > $G/configs/c.1/strings/0x409/configuration
+	echo 500 > $G/configs/c.1/MaxPower
+}
+
+# The codec is exclusive: mpd stops while msc or dac runs, and starts
+# again after if it was running.
+mpd_stop() {
+	if pidof mpd >/dev/null; then
+		touch /run/usbmode.mpd
+		/etc/init.d/S95mpd stop >/dev/null
+	fi
+}
+
+mpd_start() {
+	if [ -e /run/usbmode.mpd ]; then
+		rm -f /run/usbmode.mpd
+		/etc/init.d/S95mpd start >/dev/null
+		(mpc -q update >/dev/null 2>&1 &)
+	fi
+}
+
+# --- msc ---------------------------------------------------------------
+
+# The filesystems to export: the internal storage and (MSC_CARDS) cards
+msc_mounts() {
+	awk -v cards="$MSC_CARDS" '
+		$2 == "/media/internal" { print $1, $2 }
+		cards == "yes" && $2 ~ "^/media/mmcblk[1-9]" { print $1, $2 }
+	' /proc/mounts
+}
+
+enter_msc() {
+	mpd_stop
+	G=$CFG/msc
+	gadget msc 0x1d6b 0x0104 "Walkman NW-A45 storage" || return 1
+	: > /run/usbmode.msc
+	n=0
+	msc_mounts > /tmp/usbmode.mounts
+	while read -r dev dir; do
+		# Never export a filesystem that is still mounted here
+		if ! umount "$dir"; then
+			log "$dir busy, not exported"
+			continue
+		fi
+		if grep -q "^$dev " /proc/mounts; then
+			log "$dev still mounted, not exported"
+			continue
+		fi
+		rmdir "$dir" 2>/dev/null
+		L=$G/functions/mass_storage.0/lun.$n
+		mkdir -p $G/functions/mass_storage.0
+		[ -d $L ] || mkdir $L
+		echo 1 > $L/removable
+		echo "$MSC_RO" > $L/ro
+		echo 1 > $L/nofua
+		echo "$dev" > $L/file
+		echo "$dev $dir" >> /run/usbmode.msc
+		log "exporting $dev (was $dir)"
+		n=$((n + 1))
+	done < /tmp/usbmode.mounts
+	rm -f /tmp/usbmode.mounts
+	if [ $n -eq 0 ]; then
+		log "nothing to export"
+		return 1
+	fi
+	[ -e $G/configs/c.1/mass_storage.0 ] ||
+		ln -s $G/functions/mass_storage.0 $G/configs/c.1/
+	bind msc
+}
+
+leave_msc() {
+	G=$CFG/msc
+	for L in $G/functions/mass_storage.0/lun.*; do
+		[ -e "$L/file" ] && echo "" > "$L/file" 2>/dev/null
+	done
+	# Mount everything again, the way boot does
+	if [ -e /run/usbmode.msc ]; then
+		while read -r dev dir; do
+			case "$dir" in
+			/media/internal) /lib/mdev/internal-storage >/dev/null ;;
+			*) ACTION=add MDEV=${dev#/dev/} /lib/mdev/automount ;;
+			esac
+		done < /run/usbmode.msc
+		rm -f /run/usbmode.msc
+	fi
+	mpd_start
+}
+
+# --- dac ---------------------------------------------------------------
+
+enter_dac() {
+	mpd_stop
+	G=$CFG/dac
+	gadget dac 0x1d6b 0x0101 "Walkman NW-A45 USB DAC" || return 1
+	F=$G/functions/uac2.0
+	mkdir -p $F || return 1
+	# Settable only until the function is first linked (EBUSY after)
+	{
+		echo 0 > $F/p_chmask		# no recording to the host
+		echo 3 > $F/c_chmask		# stereo from the host
+		echo "$DAC_RATES" > $F/c_srate
+		echo "$DAC_SSIZE" > $F/c_ssize
+		echo adaptive > $F/c_sync	# no feedback endpoint: less FIFO RAM
+		echo 0 > $F/c_volume_present	# the host keeps its own volume
+		echo 0 > $F/c_mute_present
+		echo "Walkman" > $F/function_name
+	} 2>/dev/null
+	[ -e $G/configs/c.1/uac2.0 ] || ln -s $F $G/configs/c.1/
+	bind dac || return 1
+	start-stop-daemon -S -b -m -p /run/usb-dac.pid \
+		-x /usr/libexec/usb-dac-loop -- "$DAC_SSIZE"
+}
+
+leave_dac() {
+	start-stop-daemon -K -q -p /run/usb-dac.pid
+	rm -f /run/usb-dac.pid
+	killall arecord aplay 2>/dev/null
+	mpd_start
+}
+
+# --- adb ---------------------------------------------------------------
+
+enter_adb() {
+	# adbd keeps FunctionFS open across modes; if it restarted, wait for
+	# its endpoints as S50usb does (the watch loop binds later otherwise)
+	i=0
+	while [ ! -e $FFS/ep1 ] && [ $i -lt 50 ]; do
+		usleep 100000
+		i=$((i + 1))
+	done
+	bind adb
+}
+
+leave_adb() {
+	:
+}
+
+# -----------------------------------------------------------------------
+
+new=$1
+old=$(current)
+case "$new" in
+"") echo "$old"; exit 0 ;;
+adb|msc|dac) ;;
+*) echo "usage: usbmode [adb|msc|dac]" >&2; exit 1 ;;
+esac
+[ "$new" = "$old" ] && { echo "already $new"; exit 0; }
+mountpoint -q /sys/kernel/config ||
+	mount -t configfs none /sys/kernel/config || exit 1
+
+echo switching > $STATE	# keeps S50usb's watch loop off the adb gadget
+unbind
+case "$old" in
+adb|msc|dac) leave_$old ;;
+esac
+if enter_$new; then
+	echo "$new" > $STATE
+	log "mode $new"
+else
+	log "mode $new failed, back to adb"
+	unbind
+	leave_$new
+	echo adb > $STATE
+	enter_adb
+	exit 1
+fi
