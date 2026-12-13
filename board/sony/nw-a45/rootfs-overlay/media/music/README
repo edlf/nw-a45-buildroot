@@ -1,0 +1,4 @@
+mpd plays everything under /media: this directory (on the root
+filesystem), the internal storage at /media/internal (the eMMC's CONTENTS
+partition, see /etc/default/storage) and every microSD card
+(/media/mmcblk1p1 and so on). After copying files, run: mpc update

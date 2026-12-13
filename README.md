@@ -230,6 +230,30 @@ Filesystem tools: `e2fsprogs` (`e2fsck`, `mkfs.ext4`, `tune2fs`) and
 `dosfstools` (`fsck.vfat`, `mkfs.vfat`, `fatlabel`). Don't `e2fsck` the
 mounted root filesystem.
 
+### mpd and mpc
+
+`mpd` (started by `S95mpd`, configured in `/etc/mpd.conf`) plays everything
+under `/media`: `/media/music` on the root filesystem, the internal
+storage at `/media/internal` and every mounted card. Decoders: FLAC, MP3
+(mpg123), Ogg Vorbis, Opus, WavPack, DSD (DSF/DFF), and through a trimmed
+FFmpeg (decoders and demuxers only)
+AAC/ALAC in M4A, APE, WMA, WAV and AIFF. Output is ALSA `hw:0,0` straight
+to the codec, so files the codec takes play bit-perfect; mpd converts the
+rest (soxr resampler). The volume is the codec's own control
+(`Headphone`, 0-120).
+
+```sh
+scp -i KEY *.flac root@IP:/media/music/    # or rsync over USB network
+mpc update; mpc add /; mpc play
+mpc volume 30; mpc status; mpc outputs
+```
+
+mpd also listens on TCP port 6600, so any MPD client on the network can
+control it (`mpc -h IP`, ncmpcpp, an Android/iOS MPD app). Test: the above
+plays through the headphones, and `logread | grep mpd` shows no errors.
+The database lives in `/var/lib/mpd`; after copying files run
+`mpc update` (inotify catches most changes by itself).
+
 ## Layout
 
 - `configs/sony_nw_a45_defconfig`: the Buildroot configuration
