@@ -33,12 +33,15 @@ The build makes two boot images:
 
 - `boot-emmc.img`: the kernel alone, for BOOTIMG. Its command line mounts
   `rootfs.ext2` (ext4, 800 MiB) from ANDSYSIMG, `mmcblk0p19`, read-write.
-- `boot.img`: the kernel with the whole system as an initramfs, for
-  RECOVERY. It does not touch the eMMC, so it still boots if the system
-  partition is broken.
-  It must fit RECOVERY's 16 MiB, so the initramfs is xz-compressed
-  (about 14 MiB in all); past the limit the build warns and leaves it
-  out.
+- `boot.img`: the kernel with a rescue system as an initramfs, for
+  RECOVERY. It does not touch the eMMC's system partition, so it still
+  boots if that is broken. It must fit RECOVERY's 16 MiB, so the
+  initramfs is the root filesystem without the music player and
+  debugging extras (`mkrescue.py` drops the paths in
+  `rescue-exclude.txt`), xz-compressed (`rootfs-rescue.cpio.xz`, about
+  14 MiB in all with the kernel); past the limit the build warns and
+  leaves it out. A package added to the defconfig goes into the rescue
+  system too unless it is listed there.
 
 ```sh
 cd build/buildroot/images
@@ -295,4 +298,6 @@ Debug tools: `htop`, `strace`. BusyBox already has the I2C tools
 - `board/sony/nw-a45/local.mk`: builds the kernel from `../linux`
 - `board/sony/nw-a45/post-build.sh`: CONSYS firmware from the stock image
 - `board/sony/nw-a45/post-image.sh`, `mkbootimg.py`: pack `boot.img`
+- `board/sony/nw-a45/mkrescue.py`, `rescue-exclude.txt`: the rescue
+  initramfs for RECOVERY
   (also used by `../build_kernel.sh`)
