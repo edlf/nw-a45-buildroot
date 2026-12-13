@@ -169,6 +169,31 @@ from your stock firmware and install it on the player as
 `/lib/firmware/sony/cxd3778gf-hp-vol.bin` (121 rows of 13 bytes). Without
 it the codec probes but stays muted.
 
+## Music player userspace
+
+What the root filesystem adds on top of the drivers, and how to check each
+part on the player (over SSH or `adb shell`). All of it fits easily in the
+800 MiB root filesystem.
+
+### Clock
+
+The MT6323 RTC holds a garbage date (2086) that the kernel copies to the
+system clock. `S05clock` replaces an unbelievable time (before the last
+known one, or after 2080) with the last known time: the modification time
+of `/var/lib/misc/clock`, touched at shutdown and on every NTP sync, or the
+build time (`/etc/build-time`, written by `post-build.sh`). Once WiFi has
+an address, a udhcpc hook (`/usr/share/udhcpc/default.script.d/ntpd`)
+starts BusyBox `ntpd` with the DHCP server's NTP servers and
+`pool.ntp.org` (`/etc/default/ntpd`), which steps the clock and keeps it
+set. The kernel (`RTC_SYSTOHC`) then writes the synced time into the RTC
+every 11 minutes.
+
+Test: `date` right after boot shows a recent date, not 2086;
+`logread | grep ntpd` shows "clock set" a few seconds after WiFi connects,
+and `date` is then right (UTC). `hwclock -r` shows the RTC after it has
+been written back. Time zone: `export TZ=WET0WEST,M3.5.0/1,M10.5.0`
+(POSIX form; there is no zoneinfo database).
+
 ## Layout
 
 - `configs/sony_nw_a45_defconfig`: the Buildroot configuration

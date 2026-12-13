@@ -1,0 +1,31 @@
+#!/bin/sh
+# The PMIC's RTC holds a garbage date (2086), which the kernel copies to the
+# system clock at boot. Until NTP sets it (udhcpc hook, once WiFi is up),
+# fall back on the last time this system knew: /var/lib/misc/clock's mtime,
+# updated at shutdown and on every NTP sync, or else the build time.
+SAVED=/var/lib/misc/clock
+BUILT=/etc/build-time		# written by post-build.sh: seconds since 1970
+
+now=$(date +%s)
+last=0
+[ -f $BUILT ] && last=$(cat $BUILT)
+if [ -f $SAVED ]; then
+	t=$(date -r $SAVED +%s)
+	[ "$t" -gt "$last" ] && last=$t
+fi
+
+case "$1" in
+start)
+	# Earlier than the last known time, or past 2080: not believable
+	if [ "$last" -gt 0 ] && { [ "$now" -lt "$last" ] || [ "$now" -gt 3471292800 ]; }; then
+		date -s "@$last" >/dev/null &&
+			echo "clock: was $(date -d "@$now" 2>/dev/null || echo "$now"), set to $(date)"
+	fi
+	;;
+stop)
+	# Save the time unless it is the garbage one
+	[ "$now" -lt 3471292800 ] && [ "$now" -ge "$last" ] &&
+		mkdir -p ${SAVED%/*} && touch $SAVED
+	;;
+esac
+exit 0
