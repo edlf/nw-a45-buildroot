@@ -254,6 +254,31 @@ plays through the headphones, and `logread | grep mpd` shows no errors.
 The database lives in `/var/lib/mpd`; after copying files run
 `mpc update` (inotify catches most changes by itself).
 
+### Bluetooth audio
+
+`bluez-alsa` (`S41bluealsa`, options in `/etc/default/bluealsa`) turns the
+existing BlueZ into an A2DP source with SBC (XQ quality) and exposes
+connected headphones as the ALSA PCM `bluealsa`. It is lighter than
+PipeWire and works with plain ALSA clients. mpd has a second output,
+`Bluetooth`, disabled at first:
+
+```sh
+bluetoothctl
+  power on
+  agent on
+  scan on                  # put the headphones in pairing mode
+  pair XX:XX:XX:XX:XX:XX
+  trust XX:XX:XX:XX:XX:XX
+  connect XX:XX:XX:XX:XX:XX
+  quit
+bluealsa-cli list-pcms     # the headphones' A2DP PCM
+aplay -D bluealsa /usr/share/sounds/alsa/Front_Center.wav   # if present
+mpc enable only Bluetooth  # mpc enable only Headphones to switch back
+```
+
+AAC and aptX are left out (fdk-aac's licence, patents); set
+`BR2_PACKAGE_FDK_AAC=y` or `BR2_PACKAGE_LIBOPENAPTX=y` to get them.
+
 ## Layout
 
 - `configs/sony_nw_a45_defconfig`: the Buildroot configuration
