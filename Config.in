@@ -1,1 +1,2 @@
-# No packages yet
+source "$BR2_EXTERNAL_WALKMAN_PATH/package/sonix-lvgl/Config.in"
+source "$BR2_EXTERNAL_WALKMAN_PATH/package/sonix-player/Config.in"

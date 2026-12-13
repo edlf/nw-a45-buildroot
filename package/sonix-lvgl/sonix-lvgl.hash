@@ -1,0 +1,6 @@
+# Locally computed: GitHub's archive of commit 8fc7872d1b27ca466d46b049ef27dcfea1c8447d
+# (release/v9.6). Its src/ is the same, file for file, as the commit's git
+# checkout the player's and the recovery's Makefiles fetch.
+sha256  50708d55355600610f7854d814b66d19f7f231772461c277091697193fc8208a  sonix-lvgl-8fc7872d1b27ca466d46b049ef27dcfea1c8447d.tar.gz
+# The licence (legal-info checks it).
+sha256  27a80bd36832ab42d35ad60c08b2b230a807a9bc0d58e94ec1531543dc49cbe8  LICENCE.txt

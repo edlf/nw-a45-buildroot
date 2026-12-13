@@ -1,0 +1,52 @@
+#!/bin/sh
+# Sonix Player, the Walkman's user interface, on the framebuffer.
+#
+# The console is taken off the framebuffer first, so its text does not draw
+# over the player. If the player exits it is started again after two seconds
+# (the HiBy launcher reboots instead; a restart keeps adb and SSH up while
+# debugging). The log goes to /var/log/sonix.log.
+#
+# /etc/default/sonix: SONIX_ENABLE=no leaves the console on the screen.
+SONIX_ENABLE=yes
+[ -r /etc/default/sonix ] && . /etc/default/sonix
+PIDFILE=/var/run/sonix.pid
+LOG=/var/log/sonix.log
+
+loop() {
+	while :; do
+		/usr/bin/sonix_player >>$LOG 2>&1
+		echo "S90sonix: sonix_player exited ($?), restarting" >>$LOG
+		sleep 2
+	done
+}
+
+start() {
+	[ "$SONIX_ENABLE" = yes ] || return 0
+	[ -x /usr/bin/sonix_player ] || return 0
+	printf "Starting sonix_player: "
+	for v in /sys/class/vtconsole/vtcon*; do
+		grep -q 'frame buffer' $v/name 2>/dev/null && echo 0 >$v/bind
+	done
+	mkdir -p /usr/data
+	loop </dev/null >/dev/null 2>&1 &
+	echo $! >$PIDFILE
+	echo "OK"
+}
+
+stop() {
+	printf "Stopping sonix_player: "
+	[ -f $PIDFILE ] && kill "$(cat $PIDFILE)" 2>/dev/null
+	rm -f $PIDFILE
+	killall -q sonix_player
+	for v in /sys/class/vtconsole/vtcon*; do
+		grep -q 'frame buffer' $v/name 2>/dev/null && echo 1 >$v/bind
+	done
+	echo "OK"
+}
+
+case "$1" in
+start) start ;;
+stop) stop ;;
+restart) stop; sleep 1; start ;;
+*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac
