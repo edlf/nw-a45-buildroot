@@ -29,8 +29,9 @@ kernel `.config`; use `linux-reconfigure all` instead.
 
 `board/sony/nw-a45/linux.fragment` is merged on top of `walkman_defconfig`
 (`BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES`): options the userspace needs,
-kept out of the kernel tree, today exFAT (`EXFAT_FS=y`, built in) and
-`NLS_UTF8=y`. A change to it is a kernel config change too, so the first
+kept out of the kernel tree: exFAT (`EXFAT_FS=y`, built in), `NLS_UTF8=y`,
+and the USB mass storage and UAC2 audio gadget functions for `usbmode`
+(`USB_CONFIGFS_MASS_STORAGE=y`, `USB_CONFIGFS_F_UAC2=y`). A change to it is a kernel config change too, so the first
 build after it (also the first build in an output directory configured
 before it existed, such as `build/buildroot`) needs
 `make -C build/buildroot linux-reconfigure all`. The kernel has no symbol
@@ -259,7 +260,9 @@ under `/media`: `/media/music` on the root filesystem, the internal
 storage at `/media/internal` and every mounted card. Decoders: FLAC, MP3
 (mpg123), Ogg Vorbis, Opus, WavPack, DSD (DSF/DFF), and through a trimmed
 FFmpeg (decoders and demuxers only): AAC (`.m4a`, `.mp4`, `.m4b`, raw ADTS
-`.aac`), ALAC (`.m4a`), APE, WMA, WAV and AIFF. Output is ALSA `hw:0,0` straight
+`.aac`), ALAC (`.m4a`), ATRAC3 and ATRAC3plus (`.oma`, `.aa3`, as Sony's
+own players and SonicStage write them; also the lossless-hybrid AL
+variants), APE, WMA, WAV and AIFF. Output is ALSA `hw:0,0` straight
 to the codec, so files the codec takes play bit-perfect; mpd converts the
 rest (soxr resampler). The volume is the codec's own control
 (`Headphone`, 0-120).
@@ -296,10 +299,24 @@ AAC decodes to float and is converted for the codec.
 ### Bluetooth audio
 
 `bluez-alsa` (`S41bluealsa`, options in `/etc/default/bluealsa`) turns the
-existing BlueZ into an A2DP source with SBC (XQ quality) and exposes
-connected headphones as the ALSA PCM `bluealsa`. It is lighter than
-PipeWire and works with plain ALSA clients. mpd has a second output,
-`Bluetooth`, disabled at first:
+existing BlueZ into an A2DP source and sink, as plain ALSA PCMs. It is
+lighter than PipeWire and works with plain ALSA clients.
+
+Codecs, to headphones (source): SBC (XQ quality), AAC (fdk-aac), aptX and
+aptX HD (libopenaptx) and LDAC (with adaptive bit rate). From a phone
+(sink): SBC, AAC, aptX and aptX HD; there is no LDAC decoder in AOSP's
+libldac. Headphones and the player agree on the best codec both have;
+`bluealsa-cli list-pcms` and `bluealsa-cli info PCM` show which one.
+LDAC comes from `package/libldac` in this tree (AOSP's
+`platform/external/libldac`, Apache-2.0): Buildroot has no package for it,
+and `external.mk` turns on LDAC in Buildroot's bluez-alsa when it is
+selected. fdk-aac is under Fraunhofer's own licence, which is not
+GPL-compatible: fine for a build of your own, check it before passing
+images around.
+
+#### Headphones (A2DP source)
+
+mpd has a second output, `Bluetooth`, disabled at first:
 
 ```sh
 bluetoothctl
@@ -310,13 +327,41 @@ bluetoothctl
   trust XX:XX:XX:XX:XX:XX
   connect XX:XX:XX:XX:XX:XX
   quit
-bluealsa-cli list-pcms     # the headphones' A2DP PCM
-aplay -D bluealsa /usr/share/sounds/alsa/Front_Center.wav   # if present
+bluealsa-cli list-pcms     # the headphones' A2DP PCM, with its codec
 mpc enable only Bluetooth  # mpc enable only Headphones to switch back
 ```
 
-AAC and aptX are left out (fdk-aac's licence, patents); set
-`BR2_PACKAGE_FDK_AAC=y` or `BR2_PACKAGE_LIBOPENAPTX=y` to get them.
+Test: music plays in the headphones; `bluealsa-cli info` on the PCM names
+the codec (aptX HD or LDAC headphones should not end up on SBC).
+
+#### Receiver (A2DP sink)
+
+The player is also a Bluetooth receiver: a phone pairs with it and plays
+to the headphones. `S42bluealsa-aplay` runs `bluealsa-aplay`, which opens
+the codec (`plughw:0,0`) only while a stream plays, with the phone's volume
+on the codec's `Headphone` control. The codec is exclusive: pause mpd
+first (`mpc pause`); while the phone plays, mpd cannot. Turn the receiver
+off with `BLUEALSA_APLAY=no` in `/etc/default/bluealsa`.
+
+Pair a phone once (keep `bluetoothctl` open until it is done, it is the
+pairing agent):
+
+```sh
+bluetoothctl
+  power on
+  agent NoInputNoOutput    # or "agent on" to confirm a PIN
+  default-agent
+  discoverable on
+  pairable on
+  # on the phone: Bluetooth, pair with "walkman"
+  trust YY:YY:YY:YY:YY:YY  # the phone's address, shown when it pairs
+  discoverable off
+  quit
+```
+
+After that the phone connects by itself. Test: play something on the
+phone; `logread | grep bluealsa-aplay` shows the stream opening, and it
+comes out of the headphones.
 
 ### Battery and debugging
 
@@ -328,6 +373,61 @@ Debug tools: `htop`, `strace`. BusyBox already has the I2C tools
 (`i2cdetect`, `i2cget`, `i2cset`, `i2cdump`, `i2ctransfer`), `lsof`,
 `top` and `blkid`.
 
+### USB modes
+
+The USB port is one gadget at a time, switched with `usbmode`; the
+MUSB controller has only 8 KB of FIFO RAM, too little for all functions
+at once. Each mode is its own configfs gadget, and only one is bound:
+
+- `usbmode adb`: adb and the CDC NCM network, as at boot (`S50usb`).
+- `usbmode msc`: mass storage. Exports the internal music storage
+  (`/media/internal`) and, with `MSC_CARDS=yes`, mounted microSD cards,
+  each as a LUN. It stops mpd and unmounts each one first; anything it
+  cannot unmount is not exported, so the host and the player never share
+  a mounted filesystem. Leaving the mode mounts them again, starts mpd if
+  it was running, and rescans. `MSC_RO=1` exports read-only.
+- `usbmode dac`: USB Audio Class 2 DAC, playback only. Stereo at 44.1,
+  48, 88.2, 96, 176.4 and 192 kHz, 32-bit by default (`DAC_SSIZE`, 2, 3
+  or 4 bytes; f_uac2 takes one size per gadget). `usb-dac-loop` copies
+  the gadget's capture device to the codec with `arecord | aplay`,
+  restarted whenever the host changes rate (the gadget's `Capture Rate`
+  control), untouched where the codec takes the format. mpd is stopped
+  while it runs. The endpoint is adaptive (no feedback endpoint, to save
+  FIFO RAM), so the host's clock and the codec's drift apart: expect a
+  short click now and then, when the buffer runs over or under (how
+  often depends on how far apart the two clocks are).
+  The volume is the host's (digital); set the player's with
+  `amixer sset Headphone 60`.
+- `usbmode`: prints the current mode.
+
+Settings are in `/etc/default/usbmode`. adb is gone in the other modes:
+switch from an SSH session over WiFi, or detached from adb
+(`adb shell 'nohup sh -c "sleep 1; usbmode msc" >/dev/null 2>&1 &'`), and
+back with `usbmode adb` over SSH, or by restarting (boot is always adb). Leaving adb only unbinds its gadget: adbd keeps FunctionFS open, and
+`S50usb`'s watch loop, which binds the adb gadget again whenever adbd
+reopens FunctionFS, only does so in adb mode.
+
+Kernel options: `USB_CONFIGFS_MASS_STORAGE` and `USB_CONFIGFS_F_UAC2`, from
+`linux.fragment` (see Build: `linux-reconfigure`, kernel and modules
+together).
+
+Test from a Linux host:
+
+```sh
+# msc (on the player: usbmode msc)
+lsblk                         # one disk per exported filesystem
+sudo mount /dev/sdX1 /mnt && ls /mnt && sudo umount /mnt
+# dac (on the player: usbmode dac)
+aplay -l                      # a new USB audio card, named after the
+                              # product ("Walkman NW-A45 USB DAC"); N below
+speaker-test -D hw:N,0 -F S32_LE -r 48000 -c 2 -t sine
+aplay -D plughw:N,0 some-96k.wav     # other rates; or pick it in the desktop
+# on the player: logread | grep usb-dac   ("host streams 48000 Hz")
+```
+
+On Windows 10/11 and macOS the DAC needs no driver; pick "Walkman NW-A45
+USB DAC" as the output.
+
 ## Layout
 
 - `configs/sony_nw_a45_defconfig`: the Buildroot configuration
@@ -336,4 +436,7 @@ Debug tools: `htop`, `strace`. BusyBox already has the I2C tools
 - `board/sony/nw-a45/post-image.sh`, `mkbootimg.py`: pack `boot.img`
 - `board/sony/nw-a45/mkrescue.py`, `rescue-exclude.txt`: the rescue
   initramfs for RECOVERY
+- `board/sony/nw-a45/linux.fragment`: kernel options on top of
+  `walkman_defconfig`
+- `package/libldac`: Sony's LDAC encoder from AOSP, for bluez-alsa
   (also used by `../build_kernel.sh`)

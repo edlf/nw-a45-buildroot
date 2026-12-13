@@ -1,0 +1,12 @@
+config BR2_PACKAGE_LIBLDAC
+	bool "libldac"
+	depends on !BR2_STATIC_LIBS
+	help
+	  Sony's LDAC Bluetooth audio encoder (libldacBT_enc) and its
+	  adaptive bit rate helper (libldacBT_abr), from AOSP. Used by
+	  bluez-alsa for LDAC A2DP output. AOSP has no LDAC decoder.
+
+	  https://android.googlesource.com/platform/external/libldac
+
+comment "libldac needs a toolchain w/ dynamic library"
+	depends on BR2_STATIC_LIBS

@@ -2,7 +2,8 @@
 # USB gadget on the MUSB device port: adb (FunctionFS) and a network link
 # (CDC NCM, usb0 = 192.168.7.1; the host gets 192.168.7.2 by DHCP, for ssh
 # and rsync). adbd has to open ep0 and write its descriptors before the
-# gadget binds.
+# gadget binds. This is usbmode's "adb" mode; usbmode switches to the
+# others (mass storage, USB DAC) and back.
 G=/sys/kernel/config/usb_gadget/adb
 FFS=/dev/usb-ffs/adb
 
@@ -40,6 +41,7 @@ start() {
 		usleep 100000
 		i=$((i + 1))
 	done
+	echo adb > /run/usbmode
 	udc=$(ls /sys/class/udc | head -n 1)
 	if [ -e $FFS/ep1 ] && [ -n "$udc" ]; then
 		echo "$udc" > $G/UDC && echo "gadget bound to $udc"
@@ -71,7 +73,9 @@ watch_udc() {
 	seen=
 	while :; do
 		now=$(cut -d. -f1 /proc/uptime)
-		if [ -z "$(cat $G/UDC 2>/dev/null)" ] && [ -e $FFS/ep1 ] &&
+		# Only in adb mode: usbmode unbinds it for the other modes
+		if [ "$(cat /run/usbmode 2>/dev/null)" = adb ] &&
+		    [ -z "$(cat $G/UDC 2>/dev/null)" ] && [ -e $FFS/ep1 ] &&
 		    pidof adbd >/dev/null; then
 			echo "$udc" > $G/UDC 2>/dev/null &&
 				echo "adb: gadget unbound, bound again at $now s" > /dev/kmsg

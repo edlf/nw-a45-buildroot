@@ -1,0 +1,33 @@
+#!/bin/sh
+# Bluetooth receiver: play A2DP audio that a phone (or computer) sends to
+# the player, through the headphone codec. bluealsa-aplay opens the codec
+# only while a stream plays; the phone's volume drives the codec's
+# Headphone control. Off with BLUEALSA_APLAY=no in /etc/default/bluealsa.
+DAEMON=bluealsa-aplay
+PIDFILE=/var/run/$DAEMON.pid
+BLUEALSA_APLAY=yes
+BLUEALSA_APLAY_ARGS="--profile-a2dp -D plughw:0,0"
+[ -r /etc/default/bluealsa ] && . /etc/default/bluealsa
+
+case "$1" in
+start)
+	[ "$BLUEALSA_APLAY" = yes ] || exit 0
+	printf "Starting %s: " "$DAEMON"
+	# shellcheck disable=SC2086
+	start-stop-daemon -S -b -m -p $PIDFILE -x /usr/bin/$DAEMON -- \
+		--syslog $BLUEALSA_APLAY_ARGS && echo "OK" || echo "FAIL"
+	;;
+stop)
+	printf "Stopping %s: " "$DAEMON"
+	start-stop-daemon -K -q -p $PIDFILE && echo "OK" || echo "FAIL"
+	rm -f $PIDFILE
+	;;
+restart)
+	"$0" stop
+	"$0" start
+	;;
+*)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+	;;
+esac

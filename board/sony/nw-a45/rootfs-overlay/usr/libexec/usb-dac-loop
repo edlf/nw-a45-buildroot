@@ -1,0 +1,39 @@
+#!/bin/sh
+# usbmode dac: play what the USB host sends to the UAC2 gadget through
+# the headphone codec. The host picks the rate (the gadget's "Capture
+# Rate" control, 0 while it is not streaming); restart the copy whenever
+# it changes. Samples pass untouched where the codec takes the format
+# (plughw converts only what it must). $1: sample size in bytes.
+CARD=UAC2Gadget
+case "$1" in
+2) FMT=S16_LE ;;
+3) FMT=S24_3LE ;;
+*) FMT=S32_LE ;;
+esac
+
+rate() {
+	amixer -c $CARD cget name='Capture Rate' 2>/dev/null |
+		sed -n 's/.*: values=\([0-9]*\).*/\1/p'
+}
+
+stop_copy() {
+	killall arecord aplay 2>/dev/null
+}
+
+trap 'stop_copy; exit 0' TERM INT
+cur=0
+while :; do
+	r=$(rate)
+	r=${r:-0}
+	if [ "$r" != "$cur" ] || { [ "$r" != 0 ] && ! pidof aplay >/dev/null; }; then
+		stop_copy
+		cur=$r
+		if [ "$r" != 0 ]; then
+			logger -t usb-dac "host streams $r Hz $FMT"
+			arecord -q -D hw:$CARD -t raw -f $FMT -c 2 -r "$r" |
+				aplay -q -D plughw:0,0 -t raw -f $FMT -c 2 -r "$r" &
+			sleep 1	# no busy loop if the codec is taken
+		fi
+	fi
+	usleep 300000
+done
