@@ -1,0 +1,16 @@
+#!/bin/sh
+# Show on the screen (the console is tty0) that userspace came up, with
+# what a first boot needs checking: CPUs, memory, eMMC partitions.
+case "$1" in
+start)
+	{
+		echo
+		echo "=== Walkman userspace up: $(uname -r) ==="
+		echo "CPUs online: $(cat /sys/devices/system/cpu/online)"
+		grep -E 'MemTotal|MemFree' /proc/meminfo
+		echo "eMMC: $(grep -c 'mmcblk0p' /proc/partitions) partitions"
+		dmesg | grep -iE 'error|fail|warn' | tail -n 8
+		echo "=== uptime $(cut -d' ' -f1 /proc/uptime) s ==="
+	} > /dev/console 2>&1
+	;;
+esac

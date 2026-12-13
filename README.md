@@ -18,11 +18,14 @@ make -C buildroot BR2_EXTERNAL=$PWD/br2-walkman O=$PWD/build/buildroot sony_nw_a
 make -C build/buildroot
 ```
 
-After a kernel change in `../linux` (committed or not):
+After a kernel source change in `../linux` (committed or not):
 
 ```sh
 make -C build/buildroot linux-rebuild all
 ```
+
+After a change to `walkman_defconfig`, `linux-rebuild` keeps the old
+kernel `.config`; use `linux-reconfigure all` instead.
 
 ## Boot
 
@@ -32,8 +35,19 @@ Flash to RECOVERY so the stock kernel in BOOTIMG stays untouched:
 fastboot flash recovery build/buildroot/images/boot.img
 ```
 
-Then pick recovery in the U-Boot menu (`bootwalkman recovery`). The console
-is UART0 at 921600 baud; a login prompt (`root`, no password) appears there.
+Then pick recovery in the U-Boot menu, or from the host:
+`fastboot oem run:bootwalkman recovery`.
+
+Without UART:
+
+- The kernel console is on the screen (simpledrm on the frame buffer U-Boot
+  hands over). At the end of boot `S99status` prints CPUs, memory and eMMC
+  partitions there.
+- ramoops keeps the console tail in the SRAM the vendor RAM console used.
+  A panic reboots after 5 s; U-Boot then stays in its menu, prints that log,
+  and `fastboot oem console` reads it out.
+
+The kernel also logs to UART0 at 921600 baud.
 
 ## Layout
 
