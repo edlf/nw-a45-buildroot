@@ -1,0 +1,24 @@
+#!/bin/sh
+# Print the state of every power supply the kernel knows (the BQ24262
+# charger, and a battery gauge once there is a driver for one). -w: repeat
+# every 5 s.
+show() {
+	for ps in /sys/class/power_supply/*; do
+		[ -e "$ps/uevent" ] || { echo "no power supplies"; return; }
+		echo "${ps##*/}:"
+		sed -n 's/^POWER_SUPPLY_\([A-Z_]*\)=\(.*\)/\1 \2/p' "$ps/uevent" |
+		while read -r k v; do
+			case "$k" in
+			*VOLTAGE*|*CURRENT*) # µV, µA
+				v="$v ($(awk "BEGIN{printf \"%.3f\", $v/1000000}"))" ;;
+			esac
+			printf "  %-28s %s\n" "$(echo "$k" | tr 'A-Z_' 'a-z ')" "$v"
+		done
+	done
+}
+
+if [ "$1" = -w ]; then
+	while :; do clear; date; show; sleep 5; done
+else
+	show
+fi

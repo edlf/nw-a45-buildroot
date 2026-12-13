@@ -279,6 +279,16 @@ mpc enable only Bluetooth  # mpc enable only Headphones to switch back
 AAC and aptX are left out (fdk-aac's licence, patents); set
 `BR2_PACKAGE_FDK_AAC=y` or `BR2_PACKAGE_LIBOPENAPTX=y` to get them.
 
+### Battery and debugging
+
+`battery` prints every power supply's state from
+`/sys/class/power_supply` (today the BQ24262 charger: online, status,
+charge current), `battery -w` repeats every 5 s.
+
+Debug tools: `htop`, `strace`. BusyBox already has the I2C tools
+(`i2cdetect`, `i2cget`, `i2cset`, `i2cdump`, `i2ctransfer`), `lsof`,
+`top` and `blkid`.
+
 ## Layout
 
 - `configs/sony_nw_a45_defconfig`: the Buildroot configuration
