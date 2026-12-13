@@ -81,6 +81,22 @@ passthrough, where U-Boot's fastboot does not see them either; not yet
 tested from a native host. Until it is fixed, `adb push` fails at 4 KiB and
 `update.sh` cannot work: reflash ANDSYSIMG with fastboot instead.
 
+## Bluetooth
+
+The MT8590's built-in connectivity core (CONSYS) does Bluetooth and WiFi.
+The kernel's `btmtkstp` driver powers it up, loads its ROM patches and
+registers it as `hci0` when the interface is brought up:
+
+```sh
+hciconfig hci0 up        # or: bluetoothd & bluetoothctl power on
+btmon                    # HCI trace
+```
+
+The firmware is MediaTek's and is not in this tree: `post-build.sh` copies
+`ROMv2_lm_patch_1_*_hdr.bin`, `WIFI_RAM_CODE_8590` and `WMT_SOC.cfg` from the
+stock system image into `/lib/firmware`. It looks for `18_ANDSYSIMG.img`
+next to `br2-walkman`; set `WALKMAN_STOCK_SYSTEM` to point elsewhere.
+
 ## Development loop
 
 With `walkman_start=fastboot` in U-Boot every restart lands in fastboot, so:
@@ -101,5 +117,6 @@ fastboot: `__log_buf` from `System.map`, minus 0x40000000, size 0x20000.
 
 - `configs/sony_nw_a45_defconfig`: the Buildroot configuration
 - `board/sony/nw-a45/local.mk`: builds the kernel from `../linux`
+- `board/sony/nw-a45/post-build.sh`: CONSYS firmware from the stock image
 - `board/sony/nw-a45/post-image.sh`, `mkbootimg.py`: pack `boot.img`
   (also used by `../build_kernel.sh`)

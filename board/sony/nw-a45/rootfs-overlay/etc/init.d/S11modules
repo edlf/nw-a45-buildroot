@@ -1,0 +1,10 @@
+#!/bin/sh
+# Load the modules for the devices the kernel found (the root filesystem
+# holds their firmware, which built-in drivers could not reach at boot).
+case "$1" in
+start)
+	find /sys/devices -name modalias -exec cat {} + 2>/dev/null |
+		sort -u | xargs modprobe -a -q 2>/dev/null
+	;;
+esac
+exit 0
