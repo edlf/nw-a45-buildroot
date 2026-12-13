@@ -27,6 +27,18 @@ make -C build/buildroot linux-rebuild all
 After a change to `walkman_defconfig`, `linux-rebuild` keeps the old
 kernel `.config`; use `linux-reconfigure all` instead.
 
+`board/sony/nw-a45/linux.fragment` is merged on top of `walkman_defconfig`
+(`BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES`): options the userspace needs,
+kept out of the kernel tree, today exFAT (`EXFAT_FS=y`, built in) and
+`NLS_UTF8=y`. A change to it is a kernel config change too, so the first
+build after it (also the first build in an output directory configured
+before it existed, such as `build/buildroot`) needs
+`make -C build/buildroot linux-reconfigure all`. The kernel has no symbol
+versions (`MODVERSIONS` off), so after that the kernel and the modules
+under `/lib/modules` have to be replaced together: reflash ANDSYSIMG with
+the new `rootfs.ext2` (or send the modules over, see Development loop)
+along with BOOTIMG, never `boot-emmc.img` alone.
+
 ## Boot
 
 The build makes two boot images:
@@ -208,10 +220,9 @@ keeps doing that, holding the WiFi driver back for `S45wifi`.
 `/lib/mdev/automount` mounts a removable filesystem (`mmcblk1p1`, ...; the
 eMMC, `mmcblk0`, is left alone) at `/media/<device>` when it appears,
 unmounts it when it goes, and has mpd rescan. `S10mdev` runs it for cards
-already in at boot. FAT is mounted with `utf8` (the kernel has no
-`NLS_UTF8`); ext4 works too. exFAT does not: the kernel has no
-`EXFAT_FS`, so exFAT cards (most cards over 32 GB) are logged and
-skipped; reformat them FAT32 (`mkfs.vfat -F 32`) or ext4.
+already in at boot. FAT is mounted with `utf8`, exFAT (most cards over
+32 GB; built into the kernel through `linux.fragment`) with
+`iocharset=utf8`; ext4 works too. Anything else is logged and skipped.
 
 The kernel does not drive the microSD slot yet (no MSDC node for it in the
 device tree), so this is untested. Once it does: insert a card,
@@ -219,19 +230,27 @@ device tree), so this is untested. Once it does: insert a card,
 
 Internal storage: `S10mdev` also runs `/lib/mdev/internal-storage`, which
 mounts the eMMC's music area at `/media/internal`. By default it takes the
-largest FAT partition on `mmcblk0` (the stock CONTENTS partition, which the
-stock firmware exposes over USB); set `INTERNAL_PART=/dev/mmcblk0pNN` in
-`/etc/default/storage` to use another, such as USRDATA (ext4), or `none`.
-Add `ro` to `INTERNAL_OPTS` to keep the stock partition untouched. If
-CONTENTS turns out to be exFAT it is logged and not mounted (no
-`EXFAT_FS` in the kernel). Not tested yet: the partition numbers come from
+largest FAT or exFAT partition on `mmcblk0` (the stock CONTENTS
+partition, which the stock firmware exposes over USB); set
+`INTERNAL_PART=/dev/mmcblk0pNN` in `/etc/default/storage` to use another,
+such as USRDATA (ext4), or `none`. Add `ro` to `INTERNAL_OPTS` to keep the
+stock partition untouched. Not tested yet: the partition numbers come from
 the stock MBR/EBR chain and were not checked on the player. Test:
 `blkid; cat /proc/partitions` to see which partition is which,
 `logread | grep internal-storage`, `df -h /media/internal`.
 
 Filesystem tools: `e2fsprogs` (`e2fsck`, `mkfs.ext4`, `tune2fs`) and
-`dosfstools` (`fsck.vfat`, `mkfs.vfat`, `fatlabel`). Don't `e2fsck` the
-mounted root filesystem.
+`dosfstools` (`fsck.vfat`, `mkfs.vfat`, `fatlabel`), `exfatprogs`
+(`fsck.exfat`, `mkfs.exfat`, `exfatlabel`, `tune.exfat`). Don't `e2fsck`
+the mounted root filesystem.
+
+exFAT test: `grep exfat /proc/filesystems` lists it (built in, no module
+to load). The tools work on a plain file:
+`truncate -s 64M /tmp/x.img && mkfs.exfat -L TEST /tmp/x.img && fsck.exfat /tmp/x.img && blkid /tmp/x.img`
+(`TYPE="exfat"`). Mounting needs a real device (the kernel has no loop
+driver): an exFAT card once the slot works, or the internal storage if
+CONTENTS is exFAT (`logread | grep internal-storage`), then
+`touch /media/internal/café.txt; ls /media/internal; rm /media/internal/café.txt`.
 
 ### mpd and mpc
 

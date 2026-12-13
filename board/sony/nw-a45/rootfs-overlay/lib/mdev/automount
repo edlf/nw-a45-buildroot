@@ -21,7 +21,8 @@ add|"")
 	TYPE=$(blkid "$DEV" 2>/dev/null | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
 	case "$TYPE" in
 	"") exit 0 ;;
-	vfat) OPTS=utf8,noatime,flush ;;  # utf8: the kernel has no NLS_UTF8
+	vfat) OPTS=utf8,noatime,flush ;;
+	exfat) OPTS=iocharset=utf8,noatime ;;
 	ext2|ext3|ext4) OPTS=noatime ;;
 	*)
 		log "$DEV: $TYPE not supported by the kernel, not mounted"

@@ -20,7 +20,7 @@ dev=
 case "$INTERNAL_PART" in
 none) exit 0 ;;
 auto)
-	# The largest FAT partition: CONTENTS
+	# The largest FAT or exFAT partition: CONTENTS
 	best=0
 	for p in /sys/class/block/mmcblk0p*; do
 		d=/dev/${p##*/}
@@ -45,9 +45,9 @@ esac
 grep -q "^$dev " /proc/mounts && exit 0
 t=$(fstype "$dev")
 case "$t" in
-vfat) opts=utf8,flush,$INTERNAL_OPTS ;;	# utf8: the kernel has no NLS_UTF8
+vfat) opts=utf8,flush,$INTERNAL_OPTS ;;
+exfat) opts=iocharset=utf8,$INTERNAL_OPTS ;;
 ext2|ext3|ext4) opts=$INTERNAL_OPTS ;;
-exfat) log "$dev is exFAT, which the kernel does not support (EXFAT_FS)"; exit 1 ;;
 *) log "$dev: unknown filesystem '$t'"; exit 1 ;;
 esac
 mkdir -p $DIR
