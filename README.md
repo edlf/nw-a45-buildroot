@@ -143,6 +143,9 @@ boot loader's framebuffer during boot. The backlight is
 `/sys/class/backlight/backlight` (0-192): the BLS PWM into the LM3630 LED
 driver, which the boot loader sets up.
 
+The touchscreen (Himax HX8526 on I2C1) is `/dev/input/event0`, handled by
+the mainline `himax_hx852x` driver: 480x800, two fingers.
+
 ## Layout
 
 - `configs/sony_nw_a45_defconfig`: the Buildroot configuration
