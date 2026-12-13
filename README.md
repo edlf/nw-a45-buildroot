@@ -36,6 +36,8 @@ The build makes two boot images:
 - `boot.img`: the kernel with the whole system as an initramfs, for
   RECOVERY. It does not touch the eMMC, so it still boots if the system
   partition is broken.
+  It must fit RECOVERY's 16 MiB; with ALSA in the system it no longer
+  does, so the build warns and leaves it out.
 
 ```sh
 cd build/buildroot/images
@@ -151,6 +153,20 @@ driver, which the boot loader sets up.
 
 The touchscreen (Himax HX8526 on I2C1) is `/dev/input/event0`, handled by
 the mainline `himax_hx852x` driver: 480x800, two fingers.
+
+## Audio
+
+Headphone playback goes from the AFE's I2S0 into the Sony CXD3778GF codec
+(`cxd3778gf` and `mt2701-cxd3778gf` modules), which provides the I2S clocks
+and drives the headphones with its S-Master amplifier. The card is
+`nw-a45`, device `hw:0,0`, with 16, 24 or 32-bit samples at 44.1 to
+192 kHz; `alsa-utils` provides `aplay`, `amixer` and `speaker-test`.
+
+The volume, `Headphone Playback Volume` (0-120, 20 at boot), follows
+Sony's own table for the board. It is not part of this tree: extract it
+from your stock firmware and install it on the player as
+`/lib/firmware/sony/cxd3778gf-hp-vol.bin` (121 rows of 13 bytes). Without
+it the codec probes but stays muted.
 
 ## Layout
 
