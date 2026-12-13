@@ -80,6 +80,8 @@ adb does after every 4096-byte block). Seen through VirtualBox USB
 passthrough, where U-Boot's fastboot does not see them either; not yet
 tested from a native host. Until it is fixed, `adb push` fails at 4 KiB and
 `update.sh` cannot work: reflash ANDSYSIMG with fastboot instead.
+Small files can go through the shell stream as base64, a command per
+3.5 KB chunk (`adb shell "echo '...' >> /tmp/f.b64"`, then `base64 -d`).
 
 ## Bluetooth
 
@@ -96,6 +98,14 @@ The firmware is MediaTek's and is not in this tree: `post-build.sh` copies
 `ROMv2_lm_patch_1_*_hdr.bin`, `WIFI_RAM_CODE_8590` and `WMT_SOC.cfg` from the
 stock system image into `/lib/firmware`. It looks for `18_ANDSYSIMG.img`
 next to `br2-walkman`; set `WALKMAN_STOCK_SYSTEM` to point elsewhere.
+
+## WiFi
+
+`wlan_mt8590` (staging) drives the WiFi function of the same core, through
+`btmtkstp`. `S45wifi` loads it in the background at boot, then starts
+`wpa_supplicant` on `wlan0` and `udhcpc`. Add a network with `wpa_cli`
+(see `/etc/wpa_supplicant.conf`); `iw dev wlan0 scan` lists networks.
+With no WiFi NVRAM the driver picks a new 00:08:22 MAC on every power-on.
 
 ## Development loop
 

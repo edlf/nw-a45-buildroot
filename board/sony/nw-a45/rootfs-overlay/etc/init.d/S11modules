@@ -3,7 +3,9 @@
 # holds their firmware, which built-in drivers could not reach at boot).
 case "$1" in
 start)
+	# WiFi is left to S45wifi, which loads it without holding up boot
 	find /sys/devices -name modalias -exec cat {} + 2>/dev/null |
+		grep -v 'mt8590-wifi' |
 		sort -u | xargs modprobe -a -q 2>/dev/null
 	;;
 esac
