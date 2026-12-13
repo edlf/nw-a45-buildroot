@@ -259,7 +259,9 @@ under `/media`: `/media/music` on the root filesystem, the internal
 storage at `/media/internal` and every mounted card. Decoders: FLAC, MP3
 (mpg123), Ogg Vorbis, Opus, WavPack, DSD (DSF/DFF), and through a trimmed
 FFmpeg (decoders and demuxers only): AAC (`.m4a`, `.mp4`, `.m4b`, raw ADTS
-`.aac`), ALAC (`.m4a`), APE, WMA, WAV and AIFF. Output is ALSA `hw:0,0` straight
+`.aac`), ALAC (`.m4a`), ATRAC3 and ATRAC3plus (`.oma`, `.aa3`, as Sony's
+own players and SonicStage write them; also the lossless-hybrid AL
+variants), APE, WMA, WAV and AIFF. Output is ALSA `hw:0,0` straight
 to the codec, so files the codec takes play bit-perfect; mpd converts the
 rest (soxr resampler). The volume is the codec's own control
 (`Headphone`, 0-120).
