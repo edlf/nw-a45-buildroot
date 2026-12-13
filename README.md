@@ -129,6 +129,20 @@ if it hangs before that, the player restarts into fastboot with its RAM, and
 so the kernel log, intact. `board/sony/nw-a45/dumpmem.py` reads memory over
 fastboot: `__log_buf` from `System.map`, minus 0x40000000, size 0x20000.
 
+Flashing only `boot` keeps the rootfs (and anything set up on the player,
+such as WiFi networks), but the modules there must match the kernel: the
+kernel has no symbol versions, so after a kernel config change old modules
+still load and then misread kernel structures. Send the changed modules
+(and the `modules.*` indexes) with `adbsend.sh`, or reflash ANDSYSIMG.
+
+## Display
+
+The screen runs on the mainline MediaTek DRM driver (OVL, RDMA, COLOR, BLS,
+DSI) with the `panel-himax-hx8379c` driver; the console moves to it from the
+boot loader's framebuffer during boot. The backlight is
+`/sys/class/backlight/backlight` (0-192): the BLS PWM into the LM3630 LED
+driver, which the boot loader sets up.
+
 ## Layout
 
 - `configs/sony_nw_a45_defconfig`: the Buildroot configuration
