@@ -36,8 +36,9 @@ The build makes two boot images:
 - `boot.img`: the kernel with the whole system as an initramfs, for
   RECOVERY. It does not touch the eMMC, so it still boots if the system
   partition is broken.
-  It must fit RECOVERY's 16 MiB; with ALSA in the system it no longer
-  does, so the build warns and leaves it out.
+  It must fit RECOVERY's 16 MiB, so the initramfs is xz-compressed
+  (about 14 MiB in all); past the limit the build warns and leaves it
+  out.
 
 ```sh
 cd build/buildroot/images

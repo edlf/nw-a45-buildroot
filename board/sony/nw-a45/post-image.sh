@@ -13,5 +13,5 @@ python3 -I "$BOARD_DIR/mkbootimg.py" \
 # limit, warn and leave it out rather than fail the build
 rm -f "$BINARIES_DIR/boot.img"
 python3 -I "$BOARD_DIR/mkbootimg.py" "$ZIMAGE" "$BINARIES_DIR/boot.img" \
-	"$BINARIES_DIR/rootfs.cpio.gz" ||
+	"$BINARIES_DIR/rootfs.cpio.xz" ||
 	echo "WARNING: boot.img (initramfs, RECOVERY) not built" >&2
