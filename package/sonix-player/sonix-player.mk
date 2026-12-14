@@ -8,29 +8,22 @@
 # branch walkman): what is there, committed or not, is what gets built.
 # `make sonix-player-rebuild` takes the latest of it.
 SONIX_PLAYER_VERSION = custom
-SONIX_PLAYER_SITE = $(BR2_EXTERNAL_WALKMAN_PATH)/../sonix-walkman/sonix-player
+SONIX_PLAYER_SITE = $(BR2_EXTERNAL_WALKMAN_PATH)/../sonix-walkman
 SONIX_PLAYER_SITE_METHOD = local
 SONIX_PLAYER_LICENSE = GPL-3.0
 SONIX_PLAYER_LICENSE_FILES = LICENSE
 SONIX_PLAYER_DEPENDENCIES = host-pkgconf alsa-lib freetype opusfile wavpack openssl fdk-aac libsndfile \
 	zlib sqlite sonix-lvgl speexdsp libdrm
 
-# The resource tree: the NW-A45's (fonts, components) under the common one,
+# The resource tree (fonts, images, languages) from the checkout's assets/sonix,
 # and system-info.json naming this player.
-SONIX_PLAYER_ASSETS = $(SONIX_PLAYER_SITE)/../sonix-packer/assets
+SONIX_PLAYER_ASSETS = $(SONIX_PLAYER_SITE)/assets
 
 SONIX_PLAYER_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = \
 	--exclude /lvgl --exclude /tmp \
 	--exclude /build_host --exclude /build_target --exclude /build_gen \
 	--exclude /sonix_player --exclude /sonix_player_debug --exclude /sonix_player_host \
-	--exclude /sonix_launch --exclude /sonix_logo --exclude /sonix_webcgi \
-	--exclude /compile_commands.json \
-	--exclude /streaming-keys.key
-
-define SONIX_PLAYER_COPY_LICENSE
-	cp $(SONIX_PLAYER_SITE)/../LICENSE $(@D)/LICENSE
-endef
-SONIX_PLAYER_POST_RSYNC_HOOKS += SONIX_PLAYER_COPY_LICENSE
+	--exclude /compile_commands.json --exclude /usr --exclude /assets
 
 define SONIX_PLAYER_LINK_LVGL
 	ln -sfn $(SONIX_LVGL_DIR) $(@D)/lvgl
@@ -39,17 +32,13 @@ SONIX_PLAYER_POST_RSYNC_HOOKS += SONIX_PLAYER_LINK_LVGL
 
 WAVPACK_CONF_OPTS += --enable-legacy
 
-# TARGET_ARCH_CFLAGS empty: the cross compiler's own -mcpu (Cortex-A7, NEON)
-# instead of the Makefile's MIPS flags. Only the player: sonix_launch and
-# sonix_logo are MIPS-only (raw o32 system calls); S90sonix stands in for the
-# launcher.
+# The cross compiler's own -mcpu (Cortex-A7, NEON): TARGET_ARCH_CFLAGS empty.
 SONIX_PLAYER_MAKE_OPTS = \
 	CROSS_CC="$(TARGET_CC) $(TARGET_CPPFLAGS)" \
 	CROSS_CXX="$(TARGET_CXX) $(TARGET_CPPFLAGS)" \
 	CROSS_STRIP="$(TARGET_CROSS)strip" \
 	PKG_CONFIG_TARGET="$(PKG_CONFIG_HOST_BINARY)" \
-	TARGET_ARCH_CFLAGS= \
-	STREAMKEYS_KEY="$(SONIX_PLAYER_SITE)/streaming-keys.key"
+	TARGET_ARCH_CFLAGS=
 
 define SONIX_PLAYER_BUILD_CMDS
 	$(TARGET_MAKE_ENV) $(MAKE) -C $(@D) $(SONIX_PLAYER_MAKE_OPTS) sonix_player
@@ -59,8 +48,7 @@ define SONIX_PLAYER_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/sonix_player $(TARGET_DIR)/usr/bin/sonix_player
 	rm -rf $(TARGET_DIR)/usr/resource/sonix
 	mkdir -p $(TARGET_DIR)/usr/resource
-	cp -a $(SONIX_PLAYER_ASSETS)/NW-A45/usr/resource/sonix $(TARGET_DIR)/usr/resource/
-	cp -a $(SONIX_PLAYER_ASSETS)/common/usr/resource/sonix/. $(TARGET_DIR)/usr/resource/sonix/
+	cp -a $(SONIX_PLAYER_ASSETS)/sonix $(TARGET_DIR)/usr/resource/
 	echo NW-A45 > $(TARGET_DIR)/usr/resource/bt_name
 	$(INSTALL) -D -m 0644 $(BR2_EXTERNAL_WALKMAN_PATH)/package/sonix-player/system-info.json \
 		$(TARGET_DIR)/usr/resource/sonix/components/system-info.json

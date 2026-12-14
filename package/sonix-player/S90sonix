@@ -3,8 +3,7 @@
 #
 # The console is taken off the framebuffer first, so its text does not draw
 # over the player. If the player exits it is started again after two seconds
-# (the HiBy launcher reboots instead; a restart keeps adb and SSH up while
-# debugging). The log goes to /var/log/sonix.log, started afresh at each run.
+# (a restart rather than a reboot keeps adb and SSH up while debugging). The log goes to /var/log/sonix.log, started afresh at each run.
 #
 # /etc/default/sonix: SONIX_ENABLE=no leaves the console on the screen.
 SONIX_ENABLE=yes
