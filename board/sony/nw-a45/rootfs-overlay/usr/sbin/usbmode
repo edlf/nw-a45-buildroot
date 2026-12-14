@@ -6,7 +6,7 @@
 #   usbmode msc   mass storage: the internal music storage and microSD
 #                 cards, unmounted here first
 #   usbmode dac   USB audio class 2 DAC: the host plays, the player
-#                 sends it to the headphones (mpd stopped meanwhile)
+#                 sends it to the headphones
 #   usbmode       print the current mode
 #
 # Each mode is its own configfs gadget; only one is bound to the UDC. The
@@ -65,23 +65,6 @@ gadget() {
 	echo 500 > $G/configs/c.1/MaxPower
 }
 
-# The codec is exclusive: mpd stops while msc or dac runs, and starts
-# again after if it was running.
-mpd_stop() {
-	if pidof mpd >/dev/null; then
-		touch /run/usbmode.mpd
-		/etc/init.d/S95mpd stop >/dev/null
-	fi
-}
-
-mpd_start() {
-	if [ -e /run/usbmode.mpd ]; then
-		rm -f /run/usbmode.mpd
-		/etc/init.d/S95mpd start >/dev/null
-		(mpc -q update >/dev/null 2>&1 &)
-	fi
-}
-
 # --- msc ---------------------------------------------------------------
 
 # The filesystems to export: the internal storage and (MSC_CARDS) cards
@@ -93,7 +76,6 @@ msc_mounts() {
 }
 
 enter_msc() {
-	mpd_stop
 	G=$CFG/msc
 	gadget msc 0x1d6b 0x0104 "Walkman NW-A45 storage" || return 1
 	: > /run/usbmode.msc
@@ -146,13 +128,11 @@ leave_msc() {
 		done < /run/usbmode.msc
 		rm -f /run/usbmode.msc
 	fi
-	mpd_start
 }
 
 # --- dac ---------------------------------------------------------------
 
 enter_dac() {
-	mpd_stop
 	G=$CFG/dac
 	gadget dac 0x1d6b 0x0101 "Walkman NW-A45 USB DAC" || return 1
 	F=$G/functions/uac2.0
@@ -178,7 +158,6 @@ leave_dac() {
 	start-stop-daemon -K -q -p /run/usb-dac.pid
 	rm -f /run/usb-dac.pid
 	killall arecord aplay 2>/dev/null
-	mpd_start
 }
 
 # --- adb ---------------------------------------------------------------

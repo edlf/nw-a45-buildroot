@@ -225,7 +225,7 @@ keeps doing that, holding the WiFi driver back for `S45wifi`.
 
 `/lib/mdev/automount` mounts a removable filesystem (`mmcblk1p1`, ...; the
 eMMC, `mmcblk0`, is left alone) at `/media/<device>` when it appears,
-unmounts it when it goes, and has mpd rescan. `S10mdev` runs it for cards
+unmounts it when it goes. `S10mdev` runs it for cards
 already in at boot. FAT is mounted with `utf8`, exFAT (most cards over
 32 GB; built into the kernel through `linux.fragment`) with
 `iocharset=utf8`; ext4 works too. Anything else is logged and skipped.
@@ -258,49 +258,6 @@ driver): an exFAT card once the slot works, or the internal storage if
 CONTENTS is exFAT (`logread | grep internal-storage`), then
 `touch /media/internal/café.txt; ls /media/internal; rm /media/internal/café.txt`.
 
-### mpd and mpc
-
-`mpd` (started by `S95mpd`, configured in `/etc/mpd.conf`) plays everything
-under `/media`: `/media/music` on the root filesystem, the internal
-storage at `/media/internal` and every mounted card. Decoders: FLAC, MP3
-(mpg123), Ogg Vorbis, Opus, WavPack, DSD (DSF/DFF), and through a trimmed
-FFmpeg (decoders and demuxers only): AAC (`.m4a`, `.mp4`, `.m4b`, raw ADTS
-`.aac`), ALAC (`.m4a`), ATRAC3 and ATRAC3plus (`.oma`, `.aa3`, as Sony's
-own players and SonicStage write them; also the lossless-hybrid AL
-variants), APE, WMA, WAV and AIFF. Output is ALSA `hw:0,0` straight
-to the codec, so files the codec takes play bit-perfect; mpd converts the
-rest (soxr resampler). The volume is the codec's own control
-(`Headphone`, 0-120).
-
-```sh
-scp -i KEY *.flac root@IP:/media/music/    # or rsync over USB network
-mpc update; mpc add /; mpc play
-mpc volume 30; mpc status; mpc outputs
-```
-
-mpd also listens on TCP port 6600, so any MPD client on the network can
-control it (`mpc -h IP`, ncmpcpp, an Android/iOS MPD app). Test: the above
-plays through the headphones, and `logread | grep mpd` shows no errors.
-The database lives in `/var/lib/mpd`; after copying files run
-`mpc update` (inotify catches most changes by itself).
-
-AAC and ALAC test: copy an iTunes-style `.m4a` of each (on a Linux host,
-`gst-launch-1.0 audiotestsrc num-buffers=130 ! audio/x-raw,format=S16LE,rate=44100,channels=2 ! avenc_alac ! mp4mux ! filesink location=alac.m4a`
-makes a 3 s ALAC one; `voaacenc ! aacparse` in place of `avenc_alac`, after
-an `audioconvert`, makes AAC), then:
-
-```sh
-mpc update --wait
-mpc listall | grep m4a
-mpc clear; mpc add music/alac.m4a; mpc play; mpc status
-mpc -f '%file%' current; logread | grep -i mpd
-```
-
-`mpc status` shows the elapsed time moving; `mpc -f '%file%' current` and
-the status line confirm the file, and `logread` shows no "Failed to
-decode" lines. An ALAC file plays at its own format (e.g. 44.1 kHz 16-bit),
-AAC decodes to float and is converted for the codec.
-
 ### Bluetooth audio
 
 `bluez-alsa` (`S41bluealsa`, options in `/etc/default/bluealsa`) turns the
@@ -321,7 +278,7 @@ images around.
 
 #### Headphones (A2DP source)
 
-mpd has a second output, `Bluetooth`, disabled at first:
+Pair the headphones once:
 
 ```sh
 bluetoothctl
@@ -333,7 +290,6 @@ bluetoothctl
   connect XX:XX:XX:XX:XX:XX
   quit
 bluealsa-cli list-pcms     # the headphones' A2DP PCM, with its codec
-mpc enable only Bluetooth  # mpc enable only Headphones to switch back
 ```
 
 Test: music plays in the headphones; `bluealsa-cli info` on the PCM names
@@ -344,8 +300,8 @@ the codec (aptX HD or LDAC headphones should not end up on SBC).
 The player is also a Bluetooth receiver: a phone pairs with it and plays
 to the headphones. `S42bluealsa-aplay` runs `bluealsa-aplay`, which opens
 the codec (`plughw:0,0`) only while a stream plays, with the phone's volume
-on the codec's `Headphone` control. The codec is exclusive: pause mpd
-first (`mpc pause`); while the phone plays, mpd cannot. Turn the receiver
+on the codec's `Headphone` control. The codec is exclusive: pause the
+player first; while the phone plays, the player cannot. Turn the receiver
 off with `BLUEALSA_APLAY=no` in `/etc/default/bluealsa`.
 
 Pair a phone once (keep `bluetoothctl` open until it is done, it is the
@@ -403,17 +359,16 @@ at once. Each mode is its own configfs gadget, and only one is bound:
 - `usbmode adb`: adb and the CDC NCM network, as at boot (`S50usb`).
 - `usbmode msc`: mass storage. Exports the internal music storage
   (`/media/internal`) and, with `MSC_CARDS=yes`, mounted microSD cards,
-  each as a LUN. It stops mpd and unmounts each one first; anything it
+  each as a LUN. It unmounts each one first; anything it
   cannot unmount is not exported, so the host and the player never share
-  a mounted filesystem. Leaving the mode mounts them again, starts mpd if
-  it was running, and rescans. `MSC_RO=1` exports read-only.
+  a mounted filesystem. Leaving the mode mounts them again. `MSC_RO=1`
+  exports read-only.
 - `usbmode dac`: USB Audio Class 2 DAC, playback only. Stereo at 44.1,
   48, 88.2, 96, 176.4 and 192 kHz, 32-bit by default (`DAC_SSIZE`, 2, 3
   or 4 bytes; f_uac2 takes one size per gadget). `usb-dac-loop` copies
   the gadget's capture device to the codec with `arecord | aplay`,
   restarted whenever the host changes rate (the gadget's `Capture Rate`
-  control), untouched where the codec takes the format. mpd is stopped
-  while it runs. The endpoint is adaptive (no feedback endpoint, to save
+  control), untouched where the codec takes the format. The endpoint is adaptive (no feedback endpoint, to save
   FIFO RAM), so the host's clock and the codec's drift apart: expect a
   short click now and then, when the buffer runs over or under (how
   often depends on how far apart the two clocks are).

@@ -1,38 +1,17 @@
 # Left out of the RECOVERY initramfs (rescue system), so that it fits
 # 16 MiB with the kernel: the music player and debugging extras. Glob
 # patterns on paths in the root filesystem (mkrescue.py).
-etc/init.d/S95mpd
 etc/init.d/S41bluealsa
-etc/mpd.conf
-usr/bin/mpd
-usr/bin/mpc
 usr/bin/bluealsa*
 usr/bin/htop
 usr/bin/strace*
-usr/lib/libmpdclient.so*
-usr/lib/libav*
-usr/lib/libsw*
-usr/lib/libpostproc.so*
-usr/lib/libFLAC*
-usr/lib/libmpg123.so*
-usr/lib/libout123.so*
-usr/lib/libsyn123.so*
-usr/lib/mpg123
-usr/lib/mpg123/*
-usr/lib/libid3tag.so*
 usr/lib/libopus.so*
 usr/lib/libogg.so*
 usr/lib/libvorbis*
 usr/lib/libwavpack.so*
-usr/lib/libsoxr*
 usr/lib/libgomp.so*
-usr/lib/libfmt.so*
 usr/lib/libstdc++.so*
 usr/lib/alsa-lib/libasound_module_*bluealsa*
-usr/bin/flac
-usr/bin/metaflac
-usr/bin/mpg123*
-usr/bin/out123
 usr/bin/wavpack
 usr/bin/wvgain
 usr/bin/wvtag

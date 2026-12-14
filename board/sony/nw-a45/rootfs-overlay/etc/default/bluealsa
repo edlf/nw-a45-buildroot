@@ -7,6 +7,6 @@
 BLUEALSA_ARGS="-p a2dp-source -p a2dp-sink -c aptX -c aptX-HD -c LDAC --sbc-quality=xq --ldac-abr"
 
 # Receiver: play incoming A2DP audio (S42bluealsa-aplay). "no" to turn it
-# off; the codec is exclusive, so it cannot play while mpd does.
+# off; the codec is exclusive, so it cannot play while the player does.
 BLUEALSA_APLAY=yes
 BLUEALSA_APLAY_ARGS="--profile-a2dp --single-audio -D plughw:0,0 -M hw:0 --mixer-name=Headphone"

@@ -1,6 +1,6 @@
 #!/bin/sh
 # mdev helper: mount a removable filesystem (microSD) at /media/$MDEV when
-# it appears, unmount it when it goes, and tell mpd to rescan. Run by mdev
+# it appears, unmount it when it goes. Run by mdev
 # (/etc/mdev.conf) with ACTION and MDEV set; S10mdev replays it at boot.
 DEV=/dev/$MDEV
 DIR=/media/$MDEV
@@ -31,7 +31,6 @@ add|"")
 	mkdir -p "$DIR"
 	if mount -t "$TYPE" -o "$OPTS" "$DEV" "$DIR"; then
 		log "$DEV ($TYPE) mounted on $DIR"
-		(mpc -q update >/dev/null 2>&1 &)
 	else
 		log "$DEV ($TYPE): mount failed"
 		rmdir "$DIR" 2>/dev/null
@@ -40,7 +39,6 @@ add|"")
 remove)
 	if grep -q " $DIR " /proc/mounts; then
 		umount -l "$DIR" && log "$DIR unmounted"
-		(mpc -q update >/dev/null 2>&1 &)
 	fi
 	rmdir "$DIR" 2>/dev/null
 	;;
