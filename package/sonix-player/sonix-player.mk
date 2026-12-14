@@ -15,9 +15,8 @@ SONIX_PLAYER_LICENSE_FILES = LICENSE
 SONIX_PLAYER_DEPENDENCIES = host-pkgconf alsa-lib freetype opusfile wavpack openssl fdk-aac libsndfile \
 	zlib sqlite sonix-lvgl speexdsp libdrm
 
-# The resource tree: the R1's (480x800, the Walkman's panel size) under the
-# common one, as sonix-packer assembles it, and system-info.json naming this
-# player.
+# The resource tree: the NW-A45's (fonts, components) under the common one,
+# and system-info.json naming this player.
 SONIX_PLAYER_ASSETS = $(SONIX_PLAYER_SITE)/../sonix-packer/assets
 
 SONIX_PLAYER_OVERRIDE_SRCDIR_RSYNC_EXCLUSIONS = \
@@ -60,10 +59,9 @@ define SONIX_PLAYER_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/sonix_player $(TARGET_DIR)/usr/bin/sonix_player
 	rm -rf $(TARGET_DIR)/usr/resource/sonix
 	mkdir -p $(TARGET_DIR)/usr/resource
-	cp -a $(SONIX_PLAYER_ASSETS)/R1/usr/resource/sonix $(TARGET_DIR)/usr/resource/
+	cp -a $(SONIX_PLAYER_ASSETS)/NW-A45/usr/resource/sonix $(TARGET_DIR)/usr/resource/
 	cp -a $(SONIX_PLAYER_ASSETS)/common/usr/resource/sonix/. $(TARGET_DIR)/usr/resource/sonix/
-	echo walkman > $(TARGET_DIR)/usr/resource/hostname
-	echo Walkman > $(TARGET_DIR)/usr/resource/bt_name
+	echo NW-A45 > $(TARGET_DIR)/usr/resource/bt_name
 	$(INSTALL) -D -m 0644 $(BR2_EXTERNAL_WALKMAN_PATH)/package/sonix-player/system-info.json \
 		$(TARGET_DIR)/usr/resource/sonix/components/system-info.json
 endef
