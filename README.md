@@ -454,7 +454,7 @@ USB DAC" as the output.
 [Sonix Player](https://github.com/Tartarus6/sonix-player) is the Walkman's
 user interface: an LVGL music player written for the HiBy R3 Pro II and R1,
 adapted to this port. Its source is a separate checkout next to this tree,
-`../sonix-player` (branch `walkman`, from `edlf/sonix-player`'s
+`../sonix-walkman` (branch `walkman`, squashed from `edlf/sonix-player`'s
 `sonix-minimal`), and `package/sonix-player` builds whatever is there,
 committed or not:
 

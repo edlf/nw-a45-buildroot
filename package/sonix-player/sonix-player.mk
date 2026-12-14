@@ -4,11 +4,11 @@
 #
 ################################################################################
 
-# The player's own checkout beside this tree (/home/.../walkman/sonix-player,
+# The player's own checkout beside this tree (/home/.../walkman/sonix-walkman,
 # branch walkman): what is there, committed or not, is what gets built.
 # `make sonix-player-rebuild` takes the latest of it.
 SONIX_PLAYER_VERSION = custom
-SONIX_PLAYER_SITE = $(BR2_EXTERNAL_WALKMAN_PATH)/../sonix-player/sonix-player
+SONIX_PLAYER_SITE = $(BR2_EXTERNAL_WALKMAN_PATH)/../sonix-walkman/sonix-player
 SONIX_PLAYER_SITE_METHOD = local
 SONIX_PLAYER_LICENSE = GPL-3.0
 SONIX_PLAYER_LICENSE_FILES = LICENSE
