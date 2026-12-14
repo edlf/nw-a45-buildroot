@@ -54,3 +54,15 @@ usr/lib/libsndfile.so*
 usr/lib/libspeexdsp.so*
 usr/lib/libsqlite3.so*
 usr/bin/sqlite3
+usr/bin/kmscube
+usr/lib/libEGL*
+usr/lib/libGLES*
+usr/lib/libgbm*
+usr/lib/libglapi*
+usr/lib/libgallium*
+usr/lib/dri
+usr/lib/dri/*
+usr/lib/gbm
+usr/lib/gbm/*
+usr/share/drirc.d
+usr/share/drirc.d/*
