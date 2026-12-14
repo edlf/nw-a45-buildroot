@@ -13,7 +13,7 @@ SONIX_PLAYER_SITE_METHOD = local
 SONIX_PLAYER_LICENSE = GPL-3.0
 SONIX_PLAYER_LICENSE_FILES = LICENSE
 SONIX_PLAYER_DEPENDENCIES = host-pkgconf alsa-lib freetype opusfile wavpack openssl fdk-aac libsndfile \
-	zlib sqlite sonix-lvgl speexdsp
+	zlib sqlite sonix-lvgl speexdsp libdrm
 
 # The resource tree: the R1's (480x800, the Walkman's panel size) under the
 # common one, as sonix-packer assembles it, and system-info.json naming this
