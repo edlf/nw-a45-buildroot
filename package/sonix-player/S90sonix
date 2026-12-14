@@ -40,6 +40,19 @@ stop() {
 	[ -f $PIDFILE ] && kill "$(cat $PIDFILE)" 2>/dev/null
 	rm -f $PIDFILE
 	killall -q sonix_player
+	# Wait for it to be gone: until it has exited it still holds the display,
+	# and a player started meanwhile cannot take it ("drmModeSetCrtc:
+	# Permission denied", a blank screen). Five seconds, then by force.
+	i=0
+	while pidof sonix_player >/dev/null; do
+		i=$((i + 1))
+		if [ $i -eq 50 ]; then
+			killall -q -9 sonix_player
+		elif [ $i -gt 60 ]; then
+			break
+		fi
+		usleep 100000
+	done
 	for v in /sys/class/vtconsole/vtcon*; do
 		grep -q 'frame buffer' $v/name 2>/dev/null && echo 1 >$v/bind
 	done
