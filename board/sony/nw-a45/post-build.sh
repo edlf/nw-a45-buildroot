@@ -9,6 +9,23 @@ TARGET_DIR=$1
 # For S05clock: a lower bound for the time while the RTC is unusable
 date +%s > "$TARGET_DIR/etc/build-time"
 BOARD_DIR=$(cd "$(dirname "$0")" && pwd)
+
+# The codec's volume tables, Sony's, from outside this tree (default:
+# external/volume-tables next to br2-walkman; WALKMAN_VOLUME_TABLES points
+# elsewhere). Packed with every gain mode when the kernel being built knows
+# the container form, as the single default table otherwise.
+VOLTABLES=${WALKMAN_VOLUME_TABLES:-$BOARD_DIR/../../../../external/volume-tables}
+if [ -d "$VOLTABLES/master_volume" ]; then
+	VOLFW=$TARGET_DIR/lib/firmware/sony/cxd3778gf-hp-vol.bin
+	CODEC_SRC=${BUILD_DIR:-}/linux-custom/sound/soc/codecs/cxd3778gf.c
+	if [ -f "$CODEC_SRC" ] && grep -q CXDV "$CODEC_SRC"; then
+		python3 -I "$BOARD_DIR/mkvoltables.py" "$VOLTABLES" "$VOLFW"
+	else
+		python3 -I "$BOARD_DIR/mkvoltables.py" --single "$VOLTABLES" "$VOLFW"
+	fi
+else
+	echo "post-build: no volume tables in $VOLTABLES; the headphones stay muted" >&2
+fi
 IMG=${WALKMAN_STOCK_SYSTEM:-$BOARD_DIR/../../../../18_ANDSYSIMG.img}
 FW="ROMv2_lm_patch_1_0_hdr.bin ROMv2_lm_patch_1_1_hdr.bin WIFI_RAM_CODE_8590 WMT_SOC.cfg"
 

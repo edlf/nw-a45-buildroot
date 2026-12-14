@@ -179,11 +179,16 @@ and drives the headphones with its S-Master amplifier. The card is
 `nw-a45`, device `hw:0,0`, with 16, 24 or 32-bit samples at 44.1 to
 192 kHz; `alsa-utils` provides `aplay`, `amixer` and `speaker-test`.
 
-The volume, `Headphone Playback Volume` (0-120, 20 at boot), follows
-Sony's own table for the board. It is not part of this tree: extract it
-from your stock firmware and install it on the player as
-`/lib/firmware/sony/cxd3778gf-hp-vol.bin` (121 rows of 13 bytes). Without
-it the codec probes but stays muted.
+The volume, `Headphone Playback Volume` (0-120, 20 at boot), follows one
+of Sony's volume tables, chosen with `Headphone Gain Mode` (the player's
+Audio settings > Gain mode). The tables are Sony's and not part of this
+tree: `post-build.sh` packs them from `external/volume-tables` next to
+br2-walkman (or `$WALKMAN_VOLUME_TABLES`; see the README there for where
+they come from) with `board/sony/nw-a45/mkvoltables.py` into
+`/lib/firmware/sony/cxd3778gf-hp-vol.bin`: every distinct single-ended
+curve, the NW-A40 series' EU table first, which is the one the codec
+starts with. A kernel without gain modes gets that table alone (121 rows
+of 13 bytes). Without the file the codec probes but stays muted.
 
 ## Music player userspace
 
