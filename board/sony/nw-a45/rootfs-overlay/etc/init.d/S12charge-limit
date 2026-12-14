@@ -1,0 +1,27 @@
+#!/bin/sh
+# Battery saver: charge only up to the capacity in /etc/charge-limit
+# (50-100, one number). The charger driver lowers the charge voltage to
+# match; without the file it charges to 100 %. Set it at runtime with
+#   echo 80 > /sys/class/power_supply/battery/charge_control_end_threshold
+# and save the same number to /etc/charge-limit to keep it.
+CONF=/etc/charge-limit
+ATTR=/sys/class/power_supply/battery/charge_control_end_threshold
+
+case "$1" in
+start)
+	[ -f $CONF ] || exit 0
+	limit=$(tr -dc 0-9 < $CONF)
+	[ -n "$limit" ] || exit 0
+	# the charger is a module: wait for it after S11modules
+	n=0
+	while [ ! -e $ATTR ] && [ $n -lt 50 ]; do
+		usleep 100000
+		n=$((n + 1))
+	done
+	if echo "$limit" > $ATTR 2>/dev/null; then
+		echo "charge limit: $limit %"
+	else
+		echo "charge limit: cannot set $limit %" >&2
+	fi
+	;;
+esac

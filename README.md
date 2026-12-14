@@ -374,6 +374,14 @@ comes out of the headphones.
 `/sys/class/power_supply` (today the BQ24262 charger: online, status,
 charge current), `battery -w` repeats every 5 s.
 
+Battery saver: `echo 80 > /etc/charge-limit` (50-100) makes the charger
+stop at about 80 % from the next boot (`S12charge-limit`); write the
+same number to `/sys/class/power_supply/battery/charge_control_end_threshold`
+to apply it now. The driver lowers the charge voltage to the battery's
+resting voltage at that capacity (80 % is 3.98 V instead of 4.2 V), so
+the chip stops and recharges on its own. At the limit the battery reads
+"Not charging". Remove the file, or write 100, to charge fully.
+
 Debug tools: `htop`, `strace`. BusyBox already has the I2C tools
 (`i2cdetect`, `i2cget`, `i2cset`, `i2cdump`, `i2ctransfer`), `lsof`,
 `top` and `blkid`.
