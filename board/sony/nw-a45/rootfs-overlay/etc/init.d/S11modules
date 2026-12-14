@@ -7,6 +7,8 @@ start)
 	find /sys/devices -name modalias -exec cat {} + 2>/dev/null |
 		grep -v 'mt8590-wifi' |
 		sort -u | xargs modprobe -a -q 2>/dev/null
+	# The TEE client: lets suspend power CPU0 down (pm_mt8590 cpu_pdn)
+	modprobe -q mtee
 	;;
 esac
 exit 0
