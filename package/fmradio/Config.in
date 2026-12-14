@@ -1,0 +1,5 @@
+config BR2_PACKAGE_FMRADIO
+	bool "fmradio"
+	help
+	  Tune the V4L2 FM radio (/dev/radio0) to a frequency, seek or
+	  scan the band, and keep it playing while it runs.

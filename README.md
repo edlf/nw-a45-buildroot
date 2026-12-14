@@ -368,6 +368,14 @@ After that the phone connects by itself. Test: play something on the
 phone; `logread | grep bluealsa-aplay` shows the stream opening, and it
 comes out of the headphones.
 
+### FM radio
+
+`fmradio 94.0` tunes the Si4708 tuner and keeps it on while it runs
+(`fmradio seek [down]` finds the next station, `fmradio scan` lists
+them; the headphone cable is the antenna). The codec plays the tuner
+with no stream once `amixer cset name="Tuner Playback Switch" on`, at
+the headphone volume; switch it off when done.
+
 ### Battery and debugging
 
 `battery` prints every power supply's state from
