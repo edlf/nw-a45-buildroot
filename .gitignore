@@ -1,0 +1,17 @@
+# Builds go to ../build/buildroot (out of tree); this catches one run here
+/output/
+
+# Sony's volume tables and the firmware packed from them: kept in
+# external/volume-tables, outside this repository
+*.tbl
+cxd3778gf-hp-vol.bin
+
+# Python caches from the board scripts
+__pycache__/
+*.pyc
+
+# Patch leftovers and editor backups
+*.orig
+*.rej
+*~
+*.swp
