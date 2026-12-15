@@ -28,6 +28,10 @@ add|"")
 		log "$DEV: $TYPE not supported by the kernel, not mounted"
 		exit 0 ;;
 	esac
+	# Read ahead in 4 MiB steps, not 128 KiB: playing a track then wakes
+	# the card every half minute or so instead of every second.
+	DISK=${MDEV%p[0-9]*}
+	echo 4096 > /sys/block/$DISK/queue/read_ahead_kb 2>/dev/null
 	mkdir -p "$DIR"
 	if mount -t "$TYPE" -o "$OPTS" "$DEV" "$DIR"; then
 		log "$DEV ($TYPE) mounted on $DIR"
