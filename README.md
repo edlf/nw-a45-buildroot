@@ -119,12 +119,37 @@ The firmware is MediaTek's and is not in this tree: `post-build.sh` copies
 stock system image into `/lib/firmware`. It looks for `18_ANDSYSIMG.img`
 next to `br2-walkman`; set `WALKMAN_STOCK_SYSTEM` to point elsewhere.
 
+## Persistent settings
+
+Flashing a new root filesystem (ANDSYSIMG) replaces everything on it, so the
+settings live on the eMMC's USRDATA partition (`mmcblk0p28`, 40 MiB ext4,
+the stock firmware's `/data`). `S03userdata` checks it (`e2fsck -p`) and
+mounts it at `/data`; ours are in `/data/sonix`, beside what the stock
+firmware left there (its Bluetooth address, an nvram backup), which is
+not touched.
+
+| Path | What |
+|---|---|
+| `/usr/data` -> `/data/sonix` | the player's settings, Bluetooth pairings and bluealsa state |
+| `/usr/data/wpa_supplicant.conf` | Wi-Fi networks (copied from `/etc/wpa_supplicant.conf`, the template, on first boot) |
+| `/usr/data/charge-limit` | the battery charge limit |
+| `/etc/dropbear` -> `/usr/data/dropbear` | the SSH host key |
+| `/var/lib/bluetooth`, `/var/lib/bluealsa` -> `/usr/data/...` | bluetoothd's and bluealsa's state |
+
+Files saved by rename (`wpa_supplicant` with `update_config=1`, the
+player's charge limit) are opened at `/usr/data` directly: a rename over
+a link would replace the link. If the partition is not ext4 or does not
+mount, `/data` stays a directory on the root filesystem and everything
+works as before, until the next flash; `logread | grep userdata` says
+which. Another partition: `DEV=` in `/etc/default/userdata`.
+
 ## WiFi
 
 `wlan_mt8590` (staging) drives the WiFi function of the same core, through
 `btmtkstp`. `S45wifi` loads it in the background at boot, then starts
 `wpa_supplicant` on `wlan0` and `udhcpc`. Add a network with `wpa_cli`
-(see `/etc/wpa_supplicant.conf`); `iw dev wlan0 scan` lists networks.
+(the networks are kept in `/usr/data/wpa_supplicant.conf`, see
+[Persistent settings](#persistent-settings)); `iw dev wlan0 scan` lists networks.
 With no WiFi NVRAM the driver picks a new 00:08:22 MAC on every power-on.
 
 WPA3-Personal works: the driver hands SAE to `wpa_supplicant` (cfg80211
@@ -338,7 +363,7 @@ the headphone volume; switch it off when done.
 `/sys/class/power_supply` (today the BQ24262 charger: online, status,
 charge current), `battery -w` repeats every 5 s.
 
-Battery saver: `echo 80 > /etc/charge-limit` (50-100) makes the charger
+Battery saver: `echo 80 > /usr/data/charge-limit` (50-100) makes the charger
 stop at about 80 % from the next boot (`S12charge-limit`); write the
 same number to `/sys/class/power_supply/battery/charge_control_end_threshold`
 to apply it now. The driver lowers the charge voltage to the battery's
@@ -465,8 +490,9 @@ What the package adds to the root filesystem:
 - `/etc/asound.conf`: ALSA's `default` (what the player plays to) is
   `plug` straight onto `hw:0,0`, no dmix, so nothing is resampled that the
   codec can take as it is.
-- `/usr/data` (and `/data` linking to it), where the player keeps its
-  settings, `device_config.ini`.
+- `/usr/data`, where the player keeps its settings (`device_config.ini`):
+  a link to `/data/sonix`, on USRDATA (see
+  [Persistent settings](#persistent-settings)).
 
 What was changed in the player for the Walkman:
 

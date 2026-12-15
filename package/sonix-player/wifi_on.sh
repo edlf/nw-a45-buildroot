@@ -3,7 +3,7 @@
 # as S45wifi starts them. The player runs DHCP (udhcpc -q) and the network
 # choice itself, through wpa_cli. Already up: nothing to do.
 IF=wlan0
-CONF=/etc/wpa_supplicant.conf
+CONF=/usr/data/wpa_supplicant.conf
 PID=/var/run/wpa_supplicant.pid
 
 [ -f $PID ] && kill -0 "$(cat $PID)" 2>/dev/null && exit 0

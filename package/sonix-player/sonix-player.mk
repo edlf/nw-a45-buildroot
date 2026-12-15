@@ -54,13 +54,16 @@ define SONIX_PLAYER_INSTALL_TARGET_CMDS
 		$(TARGET_DIR)/usr/resource/sonix/components/system-info.json
 endef
 
-# Wi-Fi switch scripts the player runs, and /data (where it keeps its
-# settings: /usr/data/device_config.ini) as on HiBy OS.
+# Wi-Fi switch scripts the player runs, and /usr/data, where it keeps its
+# settings (/usr/data/device_config.ini) as on HiBy OS: here a link to
+# /data/sonix, on the USRDATA partition that S03userdata mounts at /data.
 define SONIX_PLAYER_INSTALL_WALKMAN_FILES
 	$(INSTALL) -D -m 0755 $(SONIX_PLAYER_PKGDIR)/wifi_on.sh $(TARGET_DIR)/usr/bin/wifi_on.sh
 	$(INSTALL) -D -m 0755 $(SONIX_PLAYER_PKGDIR)/wifi_off.sh $(TARGET_DIR)/usr/bin/wifi_off.sh
-	mkdir -p $(TARGET_DIR)/usr/data
-	ln -sfn usr/data $(TARGET_DIR)/data
+	rm -f $(TARGET_DIR)/data
+	mkdir -p $(TARGET_DIR)/data
+	[ -L $(TARGET_DIR)/usr/data ] || rm -rf $(TARGET_DIR)/usr/data
+	ln -sfn /data/sonix $(TARGET_DIR)/usr/data
 	$(INSTALL) -D -m 0644 $(SONIX_PLAYER_PKGDIR)/asound.conf $(TARGET_DIR)/etc/asound.conf
 endef
 SONIX_PLAYER_POST_INSTALL_TARGET_HOOKS += SONIX_PLAYER_INSTALL_WALKMAN_FILES

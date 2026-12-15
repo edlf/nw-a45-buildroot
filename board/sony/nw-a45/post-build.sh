@@ -10,6 +10,18 @@ TARGET_DIR=$1
 date +%s > "$TARGET_DIR/etc/build-time"
 BOARD_DIR=$(cd "$(dirname "$0")" && pwd)
 
+# State that has to survive a reflash lives on USRDATA (/data/sonix, reached
+# as /usr/data; see S03userdata): the SSH host key and the daemons' Bluetooth
+# pairings and volumes. Links to directories, which the daemons write into;
+# a file saved by rename (wpa_supplicant.conf, charge-limit) is instead
+# opened at /usr/data by whoever writes it.
+ln -sfn /usr/data/dropbear "$TARGET_DIR/etc/dropbear"
+mkdir -p "$TARGET_DIR/var/lib"
+for d in bluetooth bluealsa; do
+	rm -rf "$TARGET_DIR/var/lib/$d"
+	ln -s /usr/data/$d "$TARGET_DIR/var/lib/$d"
+done
+
 # The codec's volume tables, Sony's, from outside this tree (default:
 # external/volume-tables next to br2-walkman; WALKMAN_VOLUME_TABLES points
 # elsewhere). Packed with every gain mode when the kernel being built knows

@@ -1,9 +1,9 @@
 #!/bin/sh
 # WiFi: load the driver, then wpa_supplicant on wlan0 (networks in
-# /etc/wpa_supplicant.conf) and a DHCP client, all in the background so
+# /usr/data/wpa_supplicant.conf, on USRDATA; /etc has the first-boot template) and a DHCP client, all in the background so
 # a slow or failing WiFi start never holds up the rest of boot (adb).
 IF=wlan0
-CONF=/etc/wpa_supplicant.conf
+CONF=/usr/data/wpa_supplicant.conf
 
 up() {
 	sleep 3		# let adb come up first

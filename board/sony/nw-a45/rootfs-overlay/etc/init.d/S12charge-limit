@@ -1,10 +1,10 @@
 #!/bin/sh
-# Battery saver: charge only up to the capacity in /etc/charge-limit
+# Battery saver: charge only up to the capacity in /usr/data/charge-limit
 # (50-100, one number). The charger driver lowers the charge voltage to
 # match; without the file it charges to 100 %. Set it at runtime with
 #   echo 80 > /sys/class/power_supply/battery/charge_control_end_threshold
-# and save the same number to /etc/charge-limit to keep it.
-CONF=/etc/charge-limit
+# and save the same number to /usr/data/charge-limit to keep it.
+CONF=/usr/data/charge-limit
 ATTR=/sys/class/power_supply/battery/charge_control_end_threshold
 
 case "$1" in

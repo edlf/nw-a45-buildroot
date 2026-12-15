@@ -1,0 +1,55 @@
+#!/bin/sh
+# Settings that must survive a reflash of the root filesystem live on the
+# eMMC's USRDATA partition, mounted at /data. Ours are in /data/sonix, beside
+# what the stock firmware left there (its Bluetooth address, nvram backup):
+#
+#   /usr/data -> /data/sonix   the player's settings, Bluetooth pairings,
+#                              Wi-Fi networks, charge limit
+#   /etc/dropbear, /var/lib/bluetooth, /var/lib/bluealsa -> into it
+#
+# If the partition cannot be mounted /data stays a directory on the root
+# filesystem: everything still works, it is only lost at the next reflash.
+DEV=/dev/mmcblk0p28
+DIR=/data
+[ -r /etc/default/userdata ] && . /etc/default/userdata
+DATA=$DIR/sonix
+
+log() {
+	logger -t userdata "$*"
+	echo "userdata: $*"
+}
+
+mount_data() {
+	mountpoint -q $DIR && return 0
+	t=$(blkid "$DEV" 2>/dev/null | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
+	[ "$t" = ext4 ] || { log "$DEV is not ext4 (${t:-nothing}): settings stay on the root filesystem"; return 1; }
+	# 0: clean, 1: fixed. Anything else is logged and the mount tried anyway.
+	e2fsck -p "$DEV" >/dev/null 2>&1
+	rc=$?
+	[ $rc -le 1 ] || log "e2fsck $DEV returned $rc"
+	if mount -t ext4 -o noatime "$DEV" $DIR; then
+		log "$DEV on $DIR"
+	else
+		log "$DEV: mount failed: settings stay on the root filesystem"
+		return 1
+	fi
+}
+
+start() {
+	mkdir -p $DIR
+	mount_data
+	mkdir -p $DATA $DATA/bluetooth $DATA/bluealsa $DATA/dropbear
+	chmod 700 $DATA/bluetooth $DATA/dropbear
+	# First boot on this partition: the Wi-Fi networks start from the
+	# image's template (no networks, update_config=1).
+	if [ ! -e $DATA/wpa_supplicant.conf ] && [ -e /etc/wpa_supplicant.conf ]; then
+		cp /etc/wpa_supplicant.conf $DATA/wpa_supplicant.conf
+		chmod 600 $DATA/wpa_supplicant.conf
+	fi
+}
+
+case "$1" in
+start) start ;;
+stop) mountpoint -q $DIR && sync ;;
+esac
+exit 0
