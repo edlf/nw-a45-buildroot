@@ -1,0 +1,18 @@
+config BR2_PACKAGE_GLMARK2_DRM
+	bool "glmark2-drm"
+	depends on BR2_PACKAGE_HAS_LIBEGL
+	depends on BR2_PACKAGE_HAS_LIBGBM
+	depends on BR2_PACKAGE_HAS_LIBGLES
+	depends on BR2_TOOLCHAIN_HAS_THREADS # libdrm
+	depends on !BR2_STATIC_LIBS # libudev-zero
+	select BR2_PACKAGE_JPEG
+	select BR2_PACKAGE_LIBPNG
+	select BR2_PACKAGE_LIBDRM
+	select BR2_PACKAGE_LIBUDEV_ZERO if !BR2_PACKAGE_HAS_UDEV
+	help
+	  glmark2, OpenGL ES 2.0 benchmark, DRM/KMS flavor only
+	  (glmark2-es2-drm). Buildroot's glmark2 package wants full
+	  udev for this flavor; this one builds the same source against
+	  libudev-zero, which needs no daemon and works with mdev.
+
+	  https://github.com/glmark2/glmark2
