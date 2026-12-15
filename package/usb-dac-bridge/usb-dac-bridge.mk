@@ -12,7 +12,9 @@ USB_DAC_BRIDGE_DEPENDENCIES = alsa-lib
 
 define USB_DAC_BRIDGE_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) -Wall -Wextra \
-		-o $(@D)/usb-dac-bridge $(@D)/usb-dac-bridge.c -lasound -lm
+		-fno-tree-vectorize \
+		-o $(@D)/usb-dac-bridge $(@D)/usb-dac-bridge.c $(@D)/convert.c \
+		-lasound -lm
 endef
 
 define USB_DAC_BRIDGE_INSTALL_TARGET_CMDS

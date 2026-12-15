@@ -364,23 +364,41 @@ at once. Each mode is its own configfs gadget, and only one is bound:
   a mounted filesystem. Leaving the mode mounts them again. `MSC_RO=1`
   exports read-only.
 - `usbmode dac`: USB Audio Class 2 DAC, playback only. Stereo at 44.1,
-  48, 88.2, 96, 176.4 and 192 kHz, 32-bit by default (`DAC_SSIZE`, 2, 3
-  or 4 bytes; f_uac2 takes one size per gadget). `usb-dac-bridge`
-  (`package/usb-dac-bridge`) copies the gadget's capture device to the
-  codec, samples untouched, holding `DAC_LATENCY_MS` (10 ms) in front of
-  the codec: that is the latency the player adds. The endpoint is async:
-  the codec's clock leads, and the bridge steers the host's rate through
-  the feedback endpoint (the gadget's `Capture Pitch 1000000` control, a
-  PI loop on the codec buffer's fill), so the two clocks never drift
-  apart and nothing is dropped or padded. Measured from Windows 11: the
-  fill holds within 1 ms of the target at 44.1, 48 and 192 kHz, with
-  the player's clock about +60 to +130 ppm from the PC's. The bridge
-  sleeps on the gadget's `Capture Rate` control between streams and
-  leaves the codec free meanwhile; it logs each stream to the kernel log
-  (`dmesg | grep usb-dac`), and `/run/usb-dac.status` has the rate, the
-  fill, the pitch, under/overruns and the rate the host really delivers
-  (`input_hz`). The volume is the host's (digital); set the player's
-  with `amixer sset Headphone 60`.
+  48, 88.2, 96, 176.4, 192, 352.8 and 384 kHz, 32-bit by default
+  (`DAC_SSIZE`, 2, 3 or 4 bytes; f_uac2 takes one size per gadget).
+  `usb-dac-bridge` (`package/usb-dac-bridge`) copies the gadget's
+  capture device to the codec, holding `DAC_LATENCY_MS` (10 ms) in front
+  of it: that is the latency the player adds. What the host sends:
+  - PCM up to 192 kHz: passed through untouched.
+  - PCM at 352.8 / 384 kHz (DXD): the codec stops at 192 kHz, so it is
+    halved (a half-band low-pass, flat to about 74 kHz).
+  - DoP (DSD64 at 176.4 kHz, DSD128 at 352.8 kHz, and the 48 kHz
+    family): found by its markers after 32 frames (which play as
+    silence) and filtered to PCM at 176.4 / 192 kHz. The CXD3778GF
+    cannot play DSD natively on this board (its DSD input feeds only the
+    analog DAC, and the headphones are on the S-Master amplifier), so
+    this is what Sony's firmware does too. The filter is flat to 30 kHz
+    and at least 106 dB down wherever it would fold below 20 kHz; DSD's
+    reference level (50 % modulation) comes out at -6 dBFS. The PC must
+    send DoP at full volume; set the volume on the player.
+
+  `/run/usb-dac.status` and the log name the mode. CPU, one Cortex-A7
+  core: DSD64 about 9 %, DSD128 about 20 %, DXD 8 %; the bridge runs at
+  SCHED_FIFO 60 (`-p`). The endpoint is async: the codec's clock leads,
+  and the bridge steers the host's rate through the feedback endpoint
+  (the gadget's `Capture Pitch 1000000` control, a PI loop on the codec
+  buffer's fill), so the two clocks never drift apart and nothing is
+  dropped or padded. Measured from Windows 11: the fill holds within
+  1 ms of the target at 44.1, 48 and 192 kHz and with a Windows player sending
+  DoP DSD128, with the player's clock about +30 to +130 ppm from the
+  PC's. The bridge sleeps on the gadget's `Capture Rate` control between
+  streams and leaves the codec free meanwhile; it logs each stream to the
+  kernel log (`dmesg | grep usb-dac`), and `/run/usb-dac.status` has the
+  rate, the mode, the fill, the pitch, under/overruns and the rate the
+  host really delivers (`input_hz`). The volume is the host's (digital);
+  set the player's with `amixer sset Headphone 60`. Recovering from an
+  underrun needs the kernel's mt2701 I2S re-prepare fix (linux
+  178c5f6144e); without it the codec stays stopped and the log floods.
 - `usbmode`: prints the current mode.
 
 Settings are in `/etc/default/usbmode`. adb is gone in the other modes:
@@ -491,4 +509,4 @@ serial number (there is no efuse node).
 - `package/libldac`: Sony's LDAC encoder from AOSP, for bluez-alsa
   (also used by `../build_kernel.sh`)
 - `package/usb-dac-bridge`: the USB DAC's audio path, gadget to codec,
-  with the feedback loop (`usbmode dac`)
+  with the feedback loop, DoP and DXD (`usbmode dac`)

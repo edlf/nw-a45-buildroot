@@ -30,6 +30,7 @@
 #include <getopt.h>
 #include <math.h>
 #include <poll.h>
+#include <sched.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -39,6 +40,8 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+
+#include "convert.h"
 
 #define CHANNELS 2
 #define CHUNK 4096 /* frames per read, more than any period here */
@@ -50,6 +53,7 @@ static double target_ms = 10.0; /* the codec buffer's fill: the latency */
 static bool use_pitch = true;
 static bool verbose;
 static bool to_kmsg = true;
+static int rt_prio = 60;
 
 static volatile sig_atomic_t quit;
 
@@ -195,6 +199,7 @@ struct stats {
 	unsigned long under, over, cap_xruns;
 	unsigned long long frames;
 	double in_hz; /* what the host delivered over the last second */
+	const char *mode; /* PCM, DXD, DoP DSD64... */
 };
 
 static void write_status(const char *state, int rate, const char *fmt,
@@ -204,10 +209,10 @@ static void write_status(const char *state, int rate, const char *fmt,
 
 	if (!f)
 		return;
-	fprintf(f, "state=%s\nrate=%d\nformat=%s\ntarget_ms=%.1f\nfill_ms=%.2f\n"
+	fprintf(f, "state=%s\nrate=%d\nformat=%s\nmode=%s\ntarget_ms=%.1f\nfill_ms=%.2f\n"
 		   "pitch_ppm=%ld\nunderruns=%lu\noverruns=%lu\ncapture_xruns=%lu\n"
 		   "input_hz=%.0f\nseconds=%.0f\n",
-		state, rate, fmt ? fmt : "-", target_ms, st ? st->fill_ms : 0,
+		state, rate, fmt ? fmt : "-", st && st->mode ? st->mode : "-", target_ms, st ? st->fill_ms : 0,
 		st ? st->ppm : 0, st ? st->under : 0, st ? st->over : 0,
 		st ? st->cap_xruns : 0, st ? st->in_hz : 0, secs);
 	fclose(f);
@@ -245,7 +250,10 @@ static int stream(int rate)
 	snd_pcm_uframes_t cper, cbuf, oper, obuf;
 	snd_pcm_hw_params_t *hw;
 	char name[64];
-	int32_t *buf = NULL;
+	int32_t *buf = NULL, *pcm = NULL;
+	struct conv *conv = NULL;
+	/* the codec stops at 192 kHz: DXD and DoP DSD128 come out at half */
+	int orate = rate > 192000 ? rate / 2 : rate;
 	struct stats st = { 0 };
 	struct pollfd pfd[8];
 	int ncap, err, i;
@@ -278,21 +286,23 @@ static int stream(int rate)
 		logmsg("open %s: %s", out_dev, snd_strerror(err));
 		goto out;
 	}
-	err = set_params(out, SND_PCM_FORMAT_S32_LE, rate, 2000,
+	err = set_params(out, SND_PCM_FORMAT_S32_LE, orate, 2000,
 			 (unsigned int)(target_ms * 4000), &oper, &obuf);
 	if (err < 0) {
-		logmsg("codec %d Hz: %s", rate, snd_strerror(err));
+		logmsg("codec %d Hz: %s", orate, snd_strerror(err));
 		goto out;
 	}
-	target = target_ms * rate / 1000.0;
+	target = target_ms * orate / 1000.0;
 	if (target > obuf - 2 * oper)
 		target = obuf - 2 * oper;
 
-	logmsg("host streams %d Hz %s; codec period %lu, buffer %lu, target %.0f frames (%.1f ms)",
-	       rate, snd_pcm_format_name(cfmt), oper, obuf, target, target * 1000.0 / rate);
+	logmsg("host streams %d Hz %s; codec %d Hz, period %lu, buffer %lu, target %.0f frames (%.1f ms)",
+	       rate, snd_pcm_format_name(cfmt), orate, oper, obuf, target, target * 1000.0 / orate);
 
 	buf = malloc(CHUNK * CHANNELS * sizeof(int32_t));
-	if (!buf) {
+	pcm = malloc(CHUNK * CHANNELS * sizeof(int32_t));
+	conv = conv_new(rate, orate);
+	if (!buf || !pcm || !conv) {
 		err = -ENOMEM;
 		goto out;
 	}
@@ -324,10 +334,23 @@ static int stream(int rate)
 			continue;
 		}
 		widen(buf, cfmt, n);
+		in_frames += n;
+		st.frames += n;
+		n = conv_run(conv, buf, n, pcm);
+		st.mode = conv_mode(conv);
+		if (conv_mode_changed(conv))
+			logmsg("%d Hz from the host is %s", rate, st.mode);
+		if (!n)
+			continue; /* half a frame of DXD or DSD128 */
 
 		if (!started) {
 			/* the first packet: start the codec with the target in it */
-			snd_pcm_prepare(out);
+			err = snd_pcm_prepare(out);
+			if (err < 0) {
+				/* reopened from scratch, after a pause */
+				logmsg("codec prepare: %s", snd_strerror(err));
+				break;
+			}
 			snd_pcm_uframes_t pad = (snd_pcm_uframes_t)target;
 			int32_t *z = calloc(pad * CHANNELS, sizeof(int32_t));
 
@@ -339,9 +362,7 @@ static int stream(int rate)
 			started = true;
 		}
 
-		w = snd_pcm_writei(out, buf, n);
-		st.frames += n;
-		in_frames += n;
+		w = snd_pcm_writei(out, pcm, n);
 		if (w == -EPIPE) {
 			/* underrun: start over with the target filled */
 			st.under++;
@@ -371,7 +392,7 @@ static int stream(int rate)
 			/* PI on the fill: too full means the host sends faster
 			 * than the codec plays, so ask it for less */
 			double fill = (double)fill_sum / fill_n, dt = t - t_ctl;
-			double err_s = (fill - target) / rate; /* seconds of error */
+			double err_s = (fill - target) / orate; /* seconds of error */
 			double p = -err_s / 2.0 * 1e6; /* gone in about 2 s */
 
 			integ += p * dt / 20.0;
@@ -388,8 +409,8 @@ static int stream(int rate)
 			if (ppm != st.ppm)
 				set_pitch(ppm);
 			st.ppm = ppm;
-			st.fill_ms = st.fill_ms ? st.fill_ms * 0.8 + fill * 200.0 / rate
-						: fill * 1000.0 / rate;
+			st.fill_ms = st.fill_ms ? st.fill_ms * 0.8 + fill * 200.0 / orate
+						: fill * 1000.0 / orate;
 			fill_sum = fill_n = 0;
 			t_ctl = t;
 		}
@@ -405,9 +426,12 @@ static int stream(int rate)
 	}
 	logmsg("stream ended after %.0f s: pitch %+ld ppm, %lu underruns, %lu overruns, %lu capture xruns",
 	       now() - t0, st.ppm, st.under, st.over, st.cap_xruns);
-	err = 0;
+	if (err > 0 || quit)
+		err = 0;
 out:
 	set_pitch(0);
+	conv_free(conv);
+	free(pcm);
 	free(buf);
 	if (out)
 		snd_pcm_close(out);
@@ -420,10 +444,11 @@ out:
 static void usage(void)
 {
 	fprintf(stderr,
-		"usage: usb-dac-bridge [-c CARD] [-D PCM] [-t MS] [-n] [-v] [-q]\n"
+		"usage: usb-dac-bridge [-c CARD] [-D PCM] [-t MS] [-p PRIO] [-n] [-v] [-q]\n"
 		"  -c CARD  the gadget's card (UAC2Gadget)\n"
 		"  -D PCM   the codec (hw:0,0)\n"
 		"  -t MS    codec buffer fill to hold: the latency (10)\n"
+		"  -p PRIO  SCHED_FIFO priority, 0 for none (60)\n"
 		"  -n       no clock steering (leave the pitch at 1000000)\n"
 		"  -v       log the fill and pitch once a second\n"
 		"  -q       log to stderr only, not /dev/kmsg\n");
@@ -433,11 +458,12 @@ int main(int argc, char **argv)
 {
 	int opt;
 
-	while ((opt = getopt(argc, argv, "c:D:t:nvqh")) != -1) {
+	while ((opt = getopt(argc, argv, "c:D:t:p:nvqh")) != -1) {
 		switch (opt) {
 		case 'c': gadget_card = optarg; break;
 		case 'D': out_dev = optarg; break;
 		case 't': target_ms = atof(optarg); break;
+		case 'p': rt_prio = atoi(optarg); break;
 		case 'n': use_pitch = false; break;
 		case 'v': verbose = true; break;
 		case 'q': to_kmsg = false; break;
@@ -448,6 +474,13 @@ int main(int argc, char **argv)
 		usage();
 		return 1;
 	}
+
+	/* ahead of the player's UI and anything else busy: a late write is
+	 * an underrun, a click */
+	struct sched_param sp = { .sched_priority = rt_prio };
+
+	if (rt_prio > 0 && sched_setscheduler(0, SCHED_FIFO, &sp) < 0)
+		logmsg("SCHED_FIFO %d: %s", rt_prio, strerror(errno));
 
 	signal(SIGTERM, on_signal);
 	signal(SIGINT, on_signal);

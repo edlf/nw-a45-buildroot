@@ -17,7 +17,7 @@ STATE=/run/usbmode
 FFS=/dev/usb-ffs/adb
 MSC_RO=0
 MSC_CARDS=yes
-DAC_RATES=44100,48000,88200,96000,176400,192000
+DAC_RATES=44100,48000,88200,96000,176400,192000,352800,384000
 DAC_SSIZE=4
 DAC_LATENCY_MS=10
 [ -r /etc/default/usbmode ] && . /etc/default/usbmode
@@ -148,6 +148,9 @@ enter_dac() {
 		# through a feedback endpoint how fast to send (usb-dac-bridge
 		# steers it to keep the codec buffer at its target)
 		echo async > $F/c_sync
+		# requests queued on the endpoint: with 2, a moment of interrupt
+		# latency at 352.8/384 kHz (a packet every 250 us) loses one
+		echo 4 > $F/req_number
 		echo 0 > $F/c_volume_present	# the host keeps its own volume
 		echo 0 > $F/c_mute_present
 		echo "Walkman" > $F/function_name
