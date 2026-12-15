@@ -18,7 +18,16 @@ up() {
 	udhcpc -b -i $IF -p /var/run/udhcpc.$IF.pid -S >/dev/null 2>&1
 }
 
+# Only when the player's Wi-Fi switch is on ([wireless] wifi = 1): it
+# believes the radio is off otherwise, and never parks it.
+wanted() {
+	awk -F' *= *' '/^\[/ { w = ($0 == "[wireless]") }
+		w && $1 == "wifi" { on = $2 } END { exit !(on == 1) }' \
+		/usr/data/device_config.ini 2>/dev/null
+}
+
 start() {
+	wanted || return 0
 	up > /dev/null 2>&1 &
 }
 

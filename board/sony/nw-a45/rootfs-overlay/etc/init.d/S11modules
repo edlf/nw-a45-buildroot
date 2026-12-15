@@ -30,6 +30,10 @@ start)
 		sort -u | xargs modprobe -a -q 2>/dev/null
 	# The TEE client: lets suspend power CPU0 down (pm_mt8590 cpu_pdn)
 	modprobe -q mtee
+	# Ultra deep idle: the CPUs off while the CM4 plays (hw:0,2), once
+	# the screen, USB and the radios are off; it refuses itself otherwise
+	P=/sys/module/pm_mt8590/parameters/ulp
+	[ -w $P ] && echo 1 > $P
 	;;
 esac
 exit 0
