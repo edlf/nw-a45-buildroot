@@ -60,7 +60,7 @@ endef
 define SONIX_PLAYER_INSTALL_WALKMAN_FILES
 	$(INSTALL) -D -m 0755 $(SONIX_PLAYER_PKGDIR)/wifi_on.sh $(TARGET_DIR)/usr/bin/wifi_on.sh
 	$(INSTALL) -D -m 0755 $(SONIX_PLAYER_PKGDIR)/wifi_off.sh $(TARGET_DIR)/usr/bin/wifi_off.sh
-	rm -f $(TARGET_DIR)/data
+	[ ! -L $(TARGET_DIR)/data ] || rm -f $(TARGET_DIR)/data
 	mkdir -p $(TARGET_DIR)/data
 	[ -L $(TARGET_DIR)/usr/data ] || rm -rf $(TARGET_DIR)/usr/data
 	ln -sfn /data/sonix $(TARGET_DIR)/usr/data
