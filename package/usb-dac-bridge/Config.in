@@ -1,0 +1,9 @@
+config BR2_PACKAGE_USB_DAC_BRIDGE
+	bool "usb-dac-bridge"
+	select BR2_PACKAGE_ALSA_LIB
+	select BR2_PACKAGE_ALSA_LIB_PCM
+	select BR2_PACKAGE_ALSA_LIB_MIXER
+	help
+	  The audio path of usbmode's USB DAC: copies the UAC2 gadget's
+	  capture device to the codec with a small buffer, and steers
+	  the host's clock through the gadget's feedback endpoint.

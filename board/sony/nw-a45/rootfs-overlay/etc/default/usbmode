@@ -9,3 +9,6 @@ MSC_CARDS=yes
 # 3: 24-bit, 4: 32-bit). One size per gadget: f_uac2 allows no list.
 DAC_RATES=44100,48000,88200,96000,176400,192000
 DAC_SSIZE=4
+# dac: how much audio the player holds in front of the codec, in ms: the
+# latency it adds. Lower is snappier; too low and a busy moment underruns.
+DAC_LATENCY_MS=10

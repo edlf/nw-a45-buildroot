@@ -19,6 +19,7 @@ MSC_RO=0
 MSC_CARDS=yes
 DAC_RATES=44100,48000,88200,96000,176400,192000
 DAC_SSIZE=4
+DAC_LATENCY_MS=10
 [ -r /etc/default/usbmode ] && . /etc/default/usbmode
 
 log() {
@@ -143,7 +144,10 @@ enter_dac() {
 		echo 3 > $F/c_chmask		# stereo from the host
 		echo "$DAC_RATES" > $F/c_srate
 		echo "$DAC_SSIZE" > $F/c_ssize
-		echo adaptive > $F/c_sync	# no feedback endpoint: less FIFO RAM
+		# async: the player's codec clock leads, and the host is told
+		# through a feedback endpoint how fast to send (usb-dac-bridge
+		# steers it to keep the codec buffer at its target)
+		echo async > $F/c_sync
 		echo 0 > $F/c_volume_present	# the host keeps its own volume
 		echo 0 > $F/c_mute_present
 		echo "Walkman" > $F/function_name
@@ -151,13 +155,12 @@ enter_dac() {
 	[ -e $G/configs/c.1/uac2.0 ] || ln -s $F $G/configs/c.1/
 	bind dac || return 1
 	start-stop-daemon -S -b -m -p /run/usb-dac.pid \
-		-x /usr/libexec/usb-dac-loop -- "$DAC_SSIZE"
+		-x /usr/bin/usb-dac-bridge -- -t "$DAC_LATENCY_MS"
 }
 
 leave_dac() {
 	start-stop-daemon -K -q -p /run/usb-dac.pid
 	rm -f /run/usb-dac.pid
-	killall arecord aplay 2>/dev/null
 }
 
 # --- adb ---------------------------------------------------------------

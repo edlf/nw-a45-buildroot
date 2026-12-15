@@ -365,15 +365,22 @@ at once. Each mode is its own configfs gadget, and only one is bound:
   exports read-only.
 - `usbmode dac`: USB Audio Class 2 DAC, playback only. Stereo at 44.1,
   48, 88.2, 96, 176.4 and 192 kHz, 32-bit by default (`DAC_SSIZE`, 2, 3
-  or 4 bytes; f_uac2 takes one size per gadget). `usb-dac-loop` copies
-  the gadget's capture device to the codec with `arecord | aplay`,
-  restarted whenever the host changes rate (the gadget's `Capture Rate`
-  control), untouched where the codec takes the format. The endpoint is adaptive (no feedback endpoint, to save
-  FIFO RAM), so the host's clock and the codec's drift apart: expect a
-  short click now and then, when the buffer runs over or under (how
-  often depends on how far apart the two clocks are).
-  The volume is the host's (digital); set the player's with
-  `amixer sset Headphone 60`.
+  or 4 bytes; f_uac2 takes one size per gadget). `usb-dac-bridge`
+  (`package/usb-dac-bridge`) copies the gadget's capture device to the
+  codec, samples untouched, holding `DAC_LATENCY_MS` (10 ms) in front of
+  the codec: that is the latency the player adds. The endpoint is async:
+  the codec's clock leads, and the bridge steers the host's rate through
+  the feedback endpoint (the gadget's `Capture Pitch 1000000` control, a
+  PI loop on the codec buffer's fill), so the two clocks never drift
+  apart and nothing is dropped or padded. Measured from Windows 11: the
+  fill holds within 1 ms of the target at 44.1, 48 and 192 kHz, with
+  the player's clock about +60 to +130 ppm from the PC's. The bridge
+  sleeps on the gadget's `Capture Rate` control between streams and
+  leaves the codec free meanwhile; it logs each stream to the kernel log
+  (`dmesg | grep usb-dac`), and `/run/usb-dac.status` has the rate, the
+  fill, the pitch, under/overruns and the rate the host really delivers
+  (`input_hz`). The volume is the host's (digital); set the player's
+  with `amixer sset Headphone 60`.
 - `usbmode`: prints the current mode.
 
 Settings are in `/etc/default/usbmode`. adb is gone in the other modes:
@@ -398,8 +405,12 @@ aplay -l                      # a new USB audio card, named after the
                               # product ("Walkman NW-A45 USB DAC"); N below
 speaker-test -D hw:N,0 -F S32_LE -r 48000 -c 2 -t sine
 aplay -D plughw:N,0 some-96k.wav     # other rates; or pick it in the desktop
-# on the player: logread | grep usb-dac   ("host streams 48000 Hz")
+# on the player: dmesg | grep usb-dac; cat /run/usb-dac.status
 ```
+
+Not through a VirtualBox VM: its USB passthrough delivers about a quarter
+of the isochronous packets (`input_hz` near 12000 at 48 kHz, constant
+underruns). Test from a host that owns the port.
 
 On Windows 10/11 and macOS the DAC needs no driver; pick "Walkman NW-A45
 USB DAC" as the output.
@@ -479,3 +490,5 @@ serial number (there is no efuse node).
   `walkman_defconfig`
 - `package/libldac`: Sony's LDAC encoder from AOSP, for bluez-alsa
   (also used by `../build_kernel.sh`)
+- `package/usb-dac-bridge`: the USB DAC's audio path, gadget to codec,
+  with the feedback loop (`usbmode dac`)
