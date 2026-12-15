@@ -1,8 +1,29 @@
 #!/bin/sh
 # Load the modules for the devices the kernel found (the root filesystem
 # holds their firmware, which built-in drivers could not reach at boot).
+
+# Bluetooth: the ROM's address is the same on every unit. This unit's own is
+# in the vendor NVRAM the stock firmware left on USRDATA (S03userdata mounts
+# it); read only, never written. btmtkstp programs it at every power-on.
+BT_NVRAM=/data/nvram/APCFG/APRDEB/BT_Addr
+BT_ROM_ADDR=00:00:46:85:90:01
+BT_STATE=/var/lib/bluetooth
+
+load_bluetooth() {
+	set -- $(od -An -tx1 -N6 $BT_NVRAM 2>/dev/null)
+	[ $# -eq 6 ] || return
+	a="$1:$2:$3:$4:$5:$6"
+	case $a in 00:00:00:00:00:00|ff:ff:ff:ff:ff:ff) return ;; esac
+	modprobe -q btmtkstp bdaddr=$a || return
+	# bluez keeps its state per address: carry the old one over, once
+	A=$(echo $a | tr a-f A-F)
+	[ -d $BT_STATE/$BT_ROM_ADDR ] && [ ! -e $BT_STATE/$A ] &&
+		mv $BT_STATE/$BT_ROM_ADDR $BT_STATE/$A
+}
+
 case "$1" in
 start)
+	load_bluetooth
 	# WiFi is left to S45wifi, which loads it without holding up boot
 	find /sys/devices -name modalias -exec cat {} + 2>/dev/null |
 		grep -v 'mt8590-wifi' |
