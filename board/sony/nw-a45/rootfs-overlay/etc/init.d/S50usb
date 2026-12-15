@@ -71,16 +71,25 @@ watch_udc() {
 	limit=$(sed -n 's/.*walkman.adbtimeout=\([0-9]*\).*/\1/p' /proc/cmdline)
 	last=
 	seen=
+	# Shell builtins only, not even usleep: this runs for as long as the
+	# player is on, and each process started would also lift the CPU to its
+	# top speed for a while (schedutil counts a new task as busy). It waits
+	# by reading a FIFO nobody writes, with a timeout.
+	tick=/run/watch_udc.tick
+	[ -p $tick ] || mkfifo $tick
 	while :; do
-		now=$(cut -d. -f1 /proc/uptime)
+		read -r up _ < /proc/uptime
+		now=${up%%.*}
+		mode= bound= state=
+		read -r mode < /run/usbmode 2>/dev/null
+		read -r bound < $G/UDC 2>/dev/null
+		read -r state < /sys/class/udc/$udc/state 2>/dev/null
 		# Only in adb mode: usbmode unbinds it for the other modes
-		if [ "$(cat /run/usbmode 2>/dev/null)" = adb ] &&
-		    [ -z "$(cat $G/UDC 2>/dev/null)" ] && [ -e $FFS/ep1 ] &&
+		if [ "$mode" = adb ] && [ -z "$bound" ] && [ -e $FFS/ep1 ] &&
 		    pidof adbd >/dev/null; then
 			echo "$udc" > $G/UDC 2>/dev/null &&
 				echo "adb: gadget unbound, bound again at $now s" > /dev/kmsg
 		fi
-		state=$(cat /sys/class/udc/$udc/state 2>/dev/null)
 		if [ "$state" != "$last" ]; then
 			echo "adb: udc $udc state $state at $now s" > /dev/kmsg
 			last=$state
@@ -90,7 +99,11 @@ watch_udc() {
 			echo "adb: not configured by $limit s, restarting" > /dev/kmsg
 			echo b > /proc/sysrq-trigger
 		fi
-		usleep 200000
+		if [ "$state" = "not attached" ]; then
+			read -r -t 1 _ <> $tick
+		else
+			read -r -t 0.2 _ <> $tick
+		fi
 	done
 }
 
