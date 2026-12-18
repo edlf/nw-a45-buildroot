@@ -17,9 +17,13 @@ config BR2_PACKAGE_SONIX_PLAYER
 	select BR2_PACKAGE_SONIX_LVGL
 	select BR2_PACKAGE_LIBDRM # draws through KMS where there is no /dev/fb0
 	help
-	  Sonix Player, an LVGL music player, built from the checkout
-	  beside this tree (../sonix-player, branch walkman), with its
-	  resource tree (fonts, images, languages) from sonix-packer.
+	  Sonix Player, a music player, built from the checkout beside
+	  this tree (../sonix-walkman), with its resource tree (fonts,
+	  images, languages) from the checkout's assets.
+
+	  A checkout with qt/CMakeLists.txt is the Qt Quick player and
+	  needs Qt 6 with Quick and Svg (eglfs, GLES2); otherwise it is
+	  the LVGL player, built by its Makefile.
 
 	  https://github.com/Tartarus6/sonix-player
 
