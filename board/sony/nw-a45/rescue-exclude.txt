@@ -1,6 +1,7 @@
 # Left out of the RECOVERY initramfs (rescue system), so that it fits
 # 16 MiB with the kernel: the music player and debugging extras. Glob
-# patterns on paths in the root filesystem (mkrescue.py).
+# patterns on paths in the root filesystem (mkrescue.py). FreeType stays:
+# the recovery menu (zees_recovery) needs it.
 etc/init.d/S41bluealsa
 usr/bin/bluealsa*
 usr/bin/htop
@@ -26,7 +27,6 @@ etc/init.d/S90sonix
 usr/bin/sonix_player
 usr/resource/sonix
 usr/resource/sonix/*
-usr/lib/libfreetype.so*
 usr/lib/libopusfile.so*
 usr/lib/libopusurl.so*
 usr/lib/libsndfile.so*

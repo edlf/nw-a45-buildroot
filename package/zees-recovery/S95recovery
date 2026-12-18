@@ -1,0 +1,48 @@
+#!/bin/sh
+# Zee's Recovery, the menu on the screen of the rescue system (it is only in
+# the RECOVERY initramfs, not in the root filesystem).
+#
+# The console is taken off the framebuffer first, so its text does not draw
+# over the menu. If the app exits it is started again after two seconds. The
+# log goes to /var/log/zees_recovery.log (the app's own is
+# /tmp/zees_recovery.log).
+PIDFILE=/var/run/zees_recovery.pid
+LOG=/var/log/zees_recovery.log
+
+loop() {
+	while :; do
+		/usr/bin/zees_recovery >>$LOG 2>&1
+		echo "S95recovery: zees_recovery exited ($?), restarting" >>$LOG
+		sleep 2
+	done
+}
+
+start() {
+	[ -x /usr/bin/zees_recovery ] || return 0
+	printf "Starting zees_recovery: "
+	for v in /sys/class/vtconsole/vtcon*; do
+		grep -q 'frame buffer' $v/name 2>/dev/null && echo 0 >$v/bind
+	done
+	loop </dev/null >/dev/null 2>&1 &
+	echo $! >$PIDFILE
+	echo "OK"
+}
+
+stop() {
+	[ -f $PIDFILE ] || return 0
+	printf "Stopping zees_recovery: "
+	kill "$(cat $PIDFILE)" 2>/dev/null
+	rm -f $PIDFILE
+	killall -q zees_recovery
+	for v in /sys/class/vtconsole/vtcon*; do
+		grep -q 'frame buffer' $v/name 2>/dev/null && echo 1 >$v/bind
+	done
+	echo "OK"
+}
+
+case "$1" in
+start) start ;;
+stop) stop ;;
+restart) stop; sleep 1; start ;;
+*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac

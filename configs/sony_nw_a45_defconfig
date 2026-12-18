@@ -64,6 +64,8 @@ BR2_PACKAGE_LIBLDAC=y
 BR2_PACKAGE_HTOP=y
 BR2_PACKAGE_STRACE=y
 BR2_PACKAGE_SONIX_PLAYER=y
+# The recovery menu, started only in the rescue system (RECOVERY)
+BR2_PACKAGE_ZEES_RECOVERY=y
 # The Mali-450 GPU (lima): OpenGL ES through EGL on GBM, for the player's
 # LVGL renderer; kmscube to check it, glmark2-es2-drm to benchmark it.
 BR2_PACKAGE_MESA3D=y

@@ -51,10 +51,20 @@ The build makes two boot images:
   boots if that is broken. It must fit RECOVERY's 16 MiB, so the
   initramfs is the root filesystem without the music player and
   debugging extras (`mkrescue.py` drops the paths in
-  `rescue-exclude.txt`), xz-compressed (`rootfs-rescue.cpio.xz`, about
-  14 MiB in all with the kernel); past the limit the build warns and
-  leaves it out. A package added to the defconfig goes into the rescue
-  system too unless it is listed there.
+  `rescue-exclude.txt`), plus what only the rescue system has
+  (`images/rescue-overlay/`: the recovery menu, below), xz-compressed
+  (`rootfs-rescue.cpio.xz`, about 14.5 MiB in all with the kernel); past
+  the limit the build warns and leaves it out. A package added to the
+  defconfig goes into the rescue system too unless it is listed there.
+
+  The rescue system starts Zee's Recovery (`package/zees-recovery`, from
+  the checkout `../recovery`), a menu on the screen: reboot to the system
+  or to U-Boot, power off, repair the microSD card. It is only in the
+  initramfs: the package installs `zees_recovery` and its start script
+  `S95recovery` into `images/rescue-overlay/`, not the root filesystem,
+  and `mkrescue.py` adds them. It draws with LVGL's built-in font (MiSans
+  would not fit). `make zees-recovery-rebuild all` takes the latest of the
+  checkout.
 
 ```sh
 cd build/buildroot/images
@@ -529,10 +539,13 @@ serial number (there is no efuse node).
 - `board/sony/nw-a45/post-build.sh`: CONSYS firmware from the stock image
 - `board/sony/nw-a45/post-image.sh`, `mkbootimg.py`: pack `boot.img`
 - `board/sony/nw-a45/mkrescue.py`, `rescue-exclude.txt`: the rescue
-  initramfs for RECOVERY
+  initramfs for RECOVERY (what is left out, and the rescue-only overlay
+  added)
 - `board/sony/nw-a45/linux.fragment`: kernel options on top of
   `walkman_defconfig`
 - `package/libldac`: Sony's LDAC encoder from AOSP, for bluez-alsa
   (also used by `../build_kernel.sh`)
 - `package/usb-dac-bridge`: the USB DAC's audio path, gadget to codec,
   with the feedback loop, DoP and DXD (`usbmode dac`)
+- `package/zees-recovery`: the recovery menu, from `../recovery`, for the
+  RECOVERY initramfs only

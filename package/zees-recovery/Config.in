@@ -1,0 +1,14 @@
+config BR2_PACKAGE_ZEES_RECOVERY
+	bool "zees-recovery"
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	select BR2_PACKAGE_FREETYPE
+	select BR2_PACKAGE_SONIX_LVGL
+	help
+	  Zee's Recovery, the recovery menu on the screen, built from
+	  the checkout beside this tree (../recovery). It is only in
+	  the rescue system (the RECOVERY initramfs), not in the root
+	  filesystem: it goes to images/rescue-overlay, which
+	  post-image.sh adds to the initramfs.
+
+comment "zees-recovery needs a toolchain w/ threads"
+	depends on !BR2_TOOLCHAIN_HAS_THREADS
