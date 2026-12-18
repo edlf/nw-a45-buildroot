@@ -1,6 +1,7 @@
 source "$BR2_EXTERNAL_WALKMAN_PATH/package/fmradio/Config.in"
 source "$BR2_EXTERNAL_WALKMAN_PATH/package/glmark2-drm/Config.in"
 source "$BR2_EXTERNAL_WALKMAN_PATH/package/libldac/Config.in"
+source "$BR2_EXTERNAL_WALKMAN_PATH/package/qt-spike/Config.in"
 source "$BR2_EXTERNAL_WALKMAN_PATH/package/sonix-lvgl/Config.in"
 source "$BR2_EXTERNAL_WALKMAN_PATH/package/sonix-player/Config.in"
 source "$BR2_EXTERNAL_WALKMAN_PATH/package/usb-dac-bridge/Config.in"

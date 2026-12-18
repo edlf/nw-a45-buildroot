@@ -1,0 +1,12 @@
+config BR2_PACKAGE_QT_SPIKE
+	bool "qt-spike"
+	depends on BR2_PACKAGE_QT6DECLARATIVE_QUICK
+	depends on BR2_PACKAGE_QT6BASE_EGLFS
+	help
+	  Qt Quick test for the Sonix Player port: a long track list
+	  with album art and a frame counter, drawn by the GPU through
+	  eglfs (KMS). Built from ../sonix-walkman/qt-spike. Run it with
+	  qt-spike.sh, with the player stopped.
+
+comment "qt-spike needs qt6declarative (Quick) and qt6base eglfs"
+	depends on !BR2_PACKAGE_QT6DECLARATIVE_QUICK || !BR2_PACKAGE_QT6BASE_EGLFS

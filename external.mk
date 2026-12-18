@@ -8,3 +8,8 @@ ifeq ($(BR2_PACKAGE_BLUEZ_ALSA)$(BR2_PACKAGE_LIBLDAC),yy)
 BLUEZ_ALSA_CONF_OPTS += --enable-ldac
 $(BLUEZ_ALSA_TARGET_CONFIGURE): | libldac
 endif
+
+# Target qt6base with precompiled headers stops at the first file with
+# "PCH allocation failure" (GCC could not map the .gch back at its
+# address). Buildroot's other Qt modules already build without them.
+QT6BASE_CONF_OPTS += -DBUILD_WITH_PCH=OFF

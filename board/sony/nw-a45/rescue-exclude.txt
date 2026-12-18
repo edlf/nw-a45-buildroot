@@ -45,3 +45,27 @@ usr/lib/gbm
 usr/lib/gbm/*
 usr/share/drirc.d
 usr/share/drirc.d/*
+# Qt (the player's coming UI) and its test app: never in the rescue system
+usr/bin/qt-spike*
+usr/bin/qml*
+usr/bin/qt-*
+usr/bin/qtpaths*
+usr/bin/target_qt.conf
+usr/lib/objects-Release
+usr/lib/objects-Release/*
+usr/share/qt6
+usr/share/qt6/*
+usr/bin/hb-*
+usr/bin/pcre2*
+usr/lib/libQt6*
+usr/lib/qt6
+usr/lib/qt6/*
+usr/qml
+usr/qml/*
+usr/lib/libdouble-conversion.so*
+usr/lib/libb2.so*
+usr/lib/libpcre2-16.so*
+usr/lib/libharfbuzz*
+usr/lib/libpng*
+usr/lib/libjpeg.so*
+usr/lib/libturbojpeg.so*
