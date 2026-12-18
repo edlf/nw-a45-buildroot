@@ -45,8 +45,7 @@ usr/lib/gbm
 usr/lib/gbm/*
 usr/share/drirc.d
 usr/share/drirc.d/*
-# Qt (the player's coming UI) and its test app: never in the rescue system
-usr/bin/qt-spike*
+# Qt, the player's interface: never in the rescue system
 usr/bin/qml*
 usr/bin/qt-*
 usr/bin/qtpaths*
