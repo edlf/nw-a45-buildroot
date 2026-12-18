@@ -68,3 +68,8 @@ usr/lib/libharfbuzz*
 usr/lib/libpng*
 usr/lib/libjpeg.so*
 usr/lib/libturbojpeg.so*
+# GPU benchmark: its models and textures alone overflow the image, and
+# the GL libraries it needs are left out above anyway
+usr/bin/glmark2*
+usr/share/glmark2
+usr/share/glmark2/*
