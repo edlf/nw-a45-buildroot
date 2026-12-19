@@ -1,0 +1,27 @@
+#!/bin/sh
+#
+# Reboot on a hang: busybox feeds the SoC watchdog (mtk-wdt) every 5 s and
+# it resets the board after 30 s without. The deep idle code keeps it
+# counting while the A7s are off (pm_mt8590.wdt_guard), so a hang in there
+# resets the board too. After the reset, ramoops and the deep idle
+# breadcrumbs (dmesg: "last boot's deep idle") say what was going on.
+
+case "$1" in
+start)
+	printf "Starting watchdog: "
+	# it goes to the background itself
+	watchdog -T 30 -t 5 /dev/watchdog && echo OK || echo FAIL
+	;;
+stop)
+	printf "Stopping watchdog: "
+	# busybox: a SIGTERM makes it disarm the watchdog first
+	killall watchdog && echo OK || echo FAIL
+	;;
+restart)
+	"$0" stop
+	"$0" start
+	;;
+*)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+esac
